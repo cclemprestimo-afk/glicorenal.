@@ -1,0 +1,2155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GlicoRenal — Controle de Insulina & Saúde Renal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f0f6fa;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Estilos dedicados para impressão limpa do relatório médico */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-report-modal,
+      #print-report-modal * {
+        visibility: visible;
+      }
+      #print-report-modal {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+
+    /* Transição suave para o marcador do termômetro */
+    .thermo-marker {
+      transition: left 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes glicorenal-alert-flash {
+      0%, 100% { opacity: 1; filter: saturate(1); }
+      50% { opacity: .58; filter: saturate(.75); }
+    }
+    .glicorenal-alert-flash { animation: glicorenal-alert-flash 1s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .glicorenal-alert-flash { animation: none; } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-10">
+
+  <!-- Cabeçalho Clínico Superior -->
+  <header class="bg-gradient-to-r from-sky-800 via-sky-700 to-teal-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white/20 p-2.5 rounded-2xl backdrop-blur-sm shadow-inner">
+          <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6M9 13h6" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">GlicoRenal</h1>
+          <p class="text-xs sm:text-sm text-sky-100 font-medium">Apoio ao Diabetes & Função Renal</p>
+        </div>
+      </div>
+
+      <div class="text-right">
+        <span id="header-patient-name" class="block text-sm sm:text-base font-bold truncate max-w-[150px] sm:max-w-[230px]">Novo paciente</span>
+        <span id="header-renal-stage" class="inline-block text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-semibold mt-0.5">DRC Estágio 4</span>
+      </div>
+    </div>
+
+    <!-- Navegação Desktop / Tablet Superior -->
+    <nav class="hidden md:block bg-sky-950/30 border-t border-white/15">
+      <div class="max-w-4xl mx-auto px-4 flex gap-2 py-2">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex-1 py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition bg-white text-sky-800 shadow">
+          <span>🌡️</span> Painel & Termômetro
+        </button>
+        <button onclick="switchTab('calculator')" data-tab="calculator" class="nav-btn flex-1 py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition text-white hover:bg-white/15">
+          <span>💉</span> Registrar Medição
+        </button>
+        <button onclick="switchTab('history')" data-tab="history" class="nav-btn flex-1 py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition text-white hover:bg-white/15">
+          <span>📋</span> Histórico & Médico
+        </button>
+        <button onclick="switchTab('profile')" data-tab="profile" class="nav-btn flex-1 py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition text-white hover:bg-white/15">
+          <span>👤</span> Perfil & Prescrição
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Banner de Aviso Educativo Obrigatório -->
+  <div class="max-w-4xl mx-auto w-full px-4 pt-4">
+    <div class="bg-amber-50 border-l-4 border-amber-500 rounded-2xl p-3.5 sm:p-4 shadow-sm flex items-start gap-3">
+      <div class="text-amber-600 text-xl sm:text-2xl leading-none mt-0.5">⚠️</div>
+      <div class="text-xs sm:text-sm text-amber-950 leading-relaxed">
+        <strong class="font-bold">Aviso Educativo Importante:</strong>
+        Os cálculos deste aplicativo são ferramentas de apoio ao acompanhamento diário e <strong>não substituem a prescrição do seu médico nefrologista ou endocrinologista</strong>. Na doença renal crônica, a insulina permanece mais tempo ativa no sangue — nunca altere suas doses sem orientação médica.
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-4xl mx-auto w-full px-4 pt-3">
+    <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-600">🔒 Os registros ficam neste navegador/aparelho. Faça backup/relatório regularmente; limpar dados do navegador pode apagar o histórico.</div>
+  </div>
+
+  <!-- Alerta dinâmico de glicemia e tendência -->
+  <div id="glucose-trend-alert" class="hidden max-w-4xl mx-auto w-full px-4 pt-3" role="alert" aria-live="assertive">
+    <div id="glucose-trend-alert-card" class="glicorenal-alert-flash rounded-2xl border-2 border-red-950 bg-red-700 text-white px-4 py-3.5 shadow-lg flex items-start gap-3">
+      <span id="glucose-trend-alert-icon" class="text-3xl leading-none">🚨</span>
+      <div class="min-w-0">
+        <strong id="glucose-trend-alert-title" class="block text-sm sm:text-base font-black uppercase tracking-wide">Alerta de glicemia</strong>
+        <p id="glucose-trend-alert-text" class="text-sm text-white leading-relaxed mt-1"></p>
+        <p id="glucose-trend-alert-note" class="text-[11px] text-white/90 mt-1">A tendência é estimada entre medições manuais; não é monitoramento contínuo.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast / Notificação Flutuante -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%]">
+    <div class="bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl font-semibold text-sm sm:text-base flex items-center justify-between gap-3 border border-slate-700">
+      <span id="toast-message">Mensagem</span>
+      <button onclick="hideToast()" class="text-slate-300 hover:text-white font-bold px-2 py-1">✕</button>
+    </div>
+  </div>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-4xl mx-auto w-full px-4 py-5 flex-1 space-y-6">
+
+    <!-- ==================== ABA 1: PAINEL & TERMÔMETRO DE TENDÊNCIA ==================== -->
+    <section id="tab-dashboard" class="tab-section space-y-6">
+
+      <!-- Card Principal do Termômetro de Tendência -->
+      <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-slate-800 flex items-center gap-2">
+              <span>🌡️</span> Termômetro de Tendência Glicêmica
+            </h2>
+            <p class="text-sm text-slate-500">Escala completa de 20 a 700 mg/dL + faixa extrema HI</p>
+          </div>
+          <span id="last-reading-time" class="text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full">
+            Última leitura: Hoje
+          </span>
+        </div>
+
+        <!-- Banner Vermelho Pulsante de Urgência Médica Imediata (> 350 mg/dL ou HI) -->
+        <div id="dash-urgent-alert-banner" class="hidden mb-5 bg-red-800 border-2 border-red-950 text-white rounded-2xl p-4 sm:p-5 shadow-lg animate-pulse flex items-start gap-3.5">
+          <span class="text-3xl leading-none mt-0.5">🆘</span>
+          <div class="text-xs sm:text-sm space-y-1">
+            <strong id="dash-urgent-title" class="text-sm sm:text-base font-extrabold uppercase tracking-wide block">
+              Urgência Médica Imediata: Hiperglicemia Crítica
+            </strong>
+            <p id="dash-urgent-desc" class="text-red-100 leading-relaxed">
+              Procure pronto-atendimento ou contate seu médico imediatamente. Não aplique múltiplas doses seguidas de insulina Regular por conta própria devido ao risco grave de hipoglicemia tardia na doença renal.
+            </p>
+          </div>
+        </div>
+
+        <!-- Cartão de Leitura Atual + Previsão de Tendência -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 mb-6">
+          <div class="md:col-span-5 text-center md:text-left border-b md:border-b-0 md:border-r border-slate-200 pb-4 md:pb-0 md:pr-4">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Última Medição</span>
+            <div class="flex items-baseline justify-center md:justify-start gap-2 mt-1">
+              <span id="dash-current-glucose" class="text-4xl sm:text-5xl font-extrabold text-slate-900">142</span>
+              <span id="dash-current-unit" class="text-base sm:text-lg font-bold text-slate-500">mg/dL</span>
+            </div>
+            <span id="dash-zone-badge" class="inline-block mt-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800">
+              ✅ Faixa Alvo (70 - 150)
+            </span>
+          </div>
+
+          <div class="md:col-span-7 space-y-2">
+            <div class="flex items-center gap-2.5">
+              <span id="trend-icon" class="text-3xl">➡️</span>
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 block">Variação entre medições</span>
+                <h3 id="trend-title" class="text-base sm:text-lg font-extrabold text-slate-800">Estável dentro da meta</h3>
+              </div>
+            </div>
+            <p id="trend-description" class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Variação mínima em relação à leitura anterior e doses aplicadas.
+            </p>
+          </div>
+        </div>
+
+        <!-- Motor inteligente de padrões: análise histórica sem inventar previsão clínica -->
+        <section class="mt-5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/70 p-4 sm:p-5" aria-live="polite">
+          <div class="flex items-start gap-3">
+            <span class="text-2xl">🧠</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="font-extrabold text-indigo-950">Previsão Inteligente — análise de padrões</h3>
+                <span id="pattern-engine-status" class="rounded-full bg-slate-200 px-2.5 py-1 text-[10px] font-black uppercase text-slate-700">Aguardando dados</span>
+              </div>
+              <p id="pattern-engine-main" class="mt-2 text-sm font-bold text-indigo-950">O sistema analisará seu histórico para procurar padrões que se repetem.</p>
+              <p id="pattern-engine-detail" class="mt-1 text-xs leading-relaxed text-indigo-900">Não mostra uma glicemia futura inventada. Com medições manuais espaçadas, a análise identifica sinais e padrões, mas não substitui um sensor contínuo.</p>
+              <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div class="rounded-xl bg-white/80 p-3"><span class="block text-slate-500">Registros analisados</span><strong id="pattern-engine-count" class="text-indigo-950 text-base">0</strong></div>
+                <div class="rounded-xl bg-white/80 p-3"><span class="block text-slate-500">Padrão por período</span><strong id="pattern-engine-period" class="text-indigo-950 text-base">—</strong></div>
+                <div class="rounded-xl bg-white/80 p-3"><span class="block text-slate-500">Confiabilidade dos dados</span><strong id="pattern-engine-confidence" class="text-indigo-950 text-base">Insuficiente</strong></div>
+              </div>
+              <p class="mt-3 text-[11px] text-indigo-900">Segurança: não calcula doses, não prevê o efeito individual da Regular/NPH e não orienta horário de aplicação. Se houver sintomas ou glicemia baixa/alta importante, siga seu plano médico sem esperar esta análise.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Barra Visual do Termômetro com 6 Zonas Proporcionais (20 a 700 + HI) -->
+        <div class="space-y-2 pt-1 pb-4">
+          <div class="flex justify-between text-[11px] font-bold text-slate-500 px-0.5">
+            <span>20</span>
+            <span>70</span>
+            <span>150</span>
+            <span>250</span>
+            <span>400</span>
+            <span>700</span>
+            <span class="text-red-900 font-black">HI</span>
+          </div>
+
+          <div class="relative h-10 sm:h-12 rounded-full overflow-hidden flex shadow-inner border border-slate-300">
+            <!-- 1. Hipoglicemia (<70) -->
+            <div class="w-[14%] bg-gradient-to-r from-red-700 to-rose-500 flex items-center justify-center text-[10px] sm:text-xs font-extrabold text-white text-center leading-tight px-0.5">
+              &lt;70<br class="sm:hidden" /> Hipo
+            </div>
+            <!-- 2. Alvo (70-150) -->
+            <div class="w-[21%] bg-emerald-500 flex items-center justify-center text-[10px] sm:text-xs font-extrabold text-white text-center leading-tight px-0.5">
+              70–150<br class="sm:hidden" /> Alvo
+            </div>
+            <!-- 3. Atenção (151-250) -->
+            <div class="w-[20%] bg-amber-400 flex items-center justify-center text-[10px] sm:text-xs font-extrabold text-slate-900 text-center leading-tight px-0.5">
+              151–250<br class="sm:hidden" /> Atenção
+            </div>
+            <!-- 4. Alta (251-400) -->
+            <div class="w-[18%] bg-orange-600 flex items-center justify-center text-[10px] sm:text-xs font-extrabold text-white text-center leading-tight px-0.5">
+              251–400<br class="sm:hidden" /> Alta
+            </div>
+            <!-- 5. Crítica (401-700) -->
+            <div class="w-[17%] bg-red-700 flex items-center justify-center text-[10px] sm:text-xs font-extrabold text-white text-center leading-tight px-0.5">
+              401–700<br class="sm:hidden" /> Crítica
+            </div>
+            <!-- 6. Extrema HI (>700 mg/dL) -->
+            <div class="w-[10%] bg-red-950 border-l-2 border-white/60 flex items-center justify-center text-[10px] sm:text-xs font-black text-white text-center leading-tight px-0.5">
+              HI<br class="sm:hidden" /> &gt;700
+            </div>
+          </div>
+
+          <!-- Ponteiro Dinâmico -->
+          <div class="relative h-8">
+            <div id="thermo-pointer" class="thermo-marker absolute -translate-x-1/2 flex flex-col items-center" style="left: 32%;">
+              <div class="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-b-[10px] border-b-slate-900"></div>
+              <span id="thermo-pointer-label" class="bg-slate-900 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-full shadow whitespace-nowrap">
+                142 mg/dL
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Orientação de Proteção Renal -->
+        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-start gap-3">
+          <span class="text-xl">🛡️</span>
+          <div class="text-xs sm:text-sm text-sky-950 leading-relaxed">
+            <strong class="font-bold">Monitoramento Renal:</strong>
+            <span id="safety-tip-text">Pacientes com função renal reduzida eliminam a insulina mais lentamente. Se sentir suor frio, tremor, visão turva ou tontura, meça a glicemia imediatamente.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botões de Ação Rápida -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button onclick="switchTab('calculator')" class="bg-sky-700 hover:bg-sky-800 active:scale-[0.99] text-white rounded-3xl p-5 shadow-md transition flex items-center justify-between text-left">
+          <div>
+            <span class="text-xs uppercase tracking-wider font-bold text-sky-200 block">Nova Medição</span>
+            <span class="text-lg sm:text-xl font-extrabold block mt-0.5">Registrar Medição</span>
+            <span class="text-xs sm:text-sm text-sky-100 mt-1 block">Glicemia e doses efetivamente aplicadas</span>
+          </div>
+          <span class="text-3xl bg-white/15 p-3 rounded-2xl">💉</span>
+        </button>
+
+        <button onclick="openPrintReport()" class="bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white rounded-3xl p-5 shadow-md transition flex items-center justify-between text-left">
+          <div>
+            <span class="text-xs uppercase tracking-wider font-bold text-teal-200 block">Consulta SUS / Nefrologista</span>
+            <span class="text-lg sm:text-xl font-extrabold block mt-0.5">Relatório Médico / PDF</span>
+            <span class="text-xs sm:text-sm text-teal-100 mt-1 block">Resumo pronto para imprimir</span>
+          </div>
+          <span class="text-3xl bg-white/15 p-3 rounded-2xl">📄</span>
+        </button>
+      </div>
+
+      <!-- Últimos Registros -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-800">Últimas Leituras Registradas</h3>
+          <button onclick="switchTab('history')" class="text-sm font-bold text-sky-700 hover:underline">Ver histórico completo →</button>
+        </div>
+        <div id="dashboard-recent-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: CALCULADORA EM DUAS VIAS ==================== -->
+    <section id="tab-calculator" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80">
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 mb-1 flex items-center gap-2">
+          <span>💉</span> Registro de Glicemia e Insulina (Regular + NPH)
+        </h2>
+        <p class="text-sm sm:text-base text-slate-600 mb-6">
+          Registre a leitura do glicosímetro e as doses realmente aplicadas conforme a prescrição vigente. O aplicativo não recomenda doses.
+        </p>
+
+        <!-- Entradas de Glicemia e Horário -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label for="calc-glucose" class="block text-sm font-bold text-slate-700">
+                Glicemia Capilar (mg/dL)
+              </label>
+              <span class="text-xs font-bold text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
+                20 a 700 ou HI
+              </span>
+            </div>
+
+            <!-- Campo Numérico com Botões Rápidos -10 / +10 -->
+            <div id="numeric-glucose-wrapper" class="flex items-center gap-2">
+              <button type="button" onclick="adjustGlucose(-10)" aria-label="Diminuir 10 mg/dL" class="bg-slate-200 hover:bg-slate-300 active:scale-95 text-slate-800 font-extrabold text-lg w-13 px-3.5 h-14 rounded-2xl transition flex items-center justify-center shrink-0">
+                -10
+              </button>
+              <input
+                type="number"
+                id="calc-glucose"
+                inputmode="numeric"
+                min="20"
+                max="700"
+                placeholder="Ex: 215"
+                oninput="calculateInsulin()"
+                class="w-full text-center text-2xl sm:text-3xl font-extrabold text-slate-900 bg-slate-50 border-2 border-slate-300 focus:border-sky-600 focus:bg-white rounded-2xl px-3 py-3 outline-none transition"
+              />
+              <button type="button" onclick="adjustGlucose(10)" aria-label="Aumentar 10 mg/dL" class="bg-slate-200 hover:bg-slate-300 active:scale-95 text-slate-800 font-extrabold text-lg w-13 px-3.5 h-14 rounded-2xl transition flex items-center justify-center shrink-0">
+                +10
+              </button>
+            </div>
+
+            <!-- Visor Substituto quando HI (> 700 mg/dL) está ativo -->
+            <div id="hi-glucose-display" class="hidden flex items-center justify-between bg-red-950 text-white border-2 border-red-700 rounded-2xl px-4 py-3 h-14 shadow-inner">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">🆘</span>
+                <span class="text-lg sm:text-xl font-black tracking-wide">HI (&gt; 700 mg/dL)</span>
+              </div>
+              <button type="button" onclick="toggleHiReading(false)" class="text-xs font-bold bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-xl transition">
+                Digitar número
+              </button>
+            </div>
+
+            <!-- Botão de Destaque para Aparelho exibiu HI (> 700 mg/dL) -->
+            <button
+              type="button"
+              id="btn-toggle-hi"
+              onclick="toggleHiReading()"
+              class="mt-2.5 w-full py-3 px-3 rounded-xl font-extrabold text-xs sm:text-sm border-2 border-red-700 bg-red-50 hover:bg-red-100 text-red-900 transition flex items-center justify-center gap-2 shadow-sm"
+            >
+              <span>🆘</span> Aparelho exibiu HI (&gt; 700 mg/dL)
+            </button>
+
+            <!-- Atalhos de valores comuns -->
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" onclick="setQuickGlucose(62)" class="text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2.5 py-1 rounded-lg transition">62</button>
+              <button type="button" onclick="setQuickGlucose(125)" class="text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg transition">125</button>
+              <button type="button" onclick="setQuickGlucose(220)" class="text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-lg transition">220</button>
+              <button type="button" onclick="setQuickGlucose(340)" class="text-xs font-bold bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 px-2.5 py-1 rounded-lg transition">340</button>
+              <button type="button" onclick="setQuickGlucose(510)" class="text-xs font-bold bg-red-100 hover:bg-red-200 text-red-900 border border-red-300 px-2.5 py-1 rounded-lg transition">510</button>
+            </div>
+          </div>
+
+          <div>
+            <label for="calc-period" class="block text-sm font-bold text-slate-700 mb-2">
+              Horário / Refeição
+            </label>
+            <select
+              id="calc-period"
+              onchange="onPeriodChange()"
+              class="w-full text-base sm:text-lg font-bold text-slate-900 bg-slate-50 border-2 border-slate-300 focus:border-sky-600 focus:bg-white rounded-2xl px-4 py-3.5 outline-none transition"
+            >
+              <option value="Jejum / Café da Manhã">🌅 Jejum / Café da Manhã</option>
+              <option value="Antes do Almoço">☀️ Antes do Almoço</option>
+              <option value="Antes do Jantar">🌆 Antes do Jantar</option>
+              <option value="Ao Deitar">🌙 Ao Deitar</option>
+              <option value="Madrugada / Extra">🕒 Madrugada / Extra</option>
+            </select>
+            <p class="text-xs text-slate-500 mt-2">
+              A prescrição cadastrada aparece apenas como referência; informe separadamente a dose realmente aplicada.
+            </p>
+          </div>
+        </div>
+
+        <!-- Alerta Dinâmico de Conduta / Emergência -->
+        <div id="calc-status-banner" class="hidden rounded-2xl p-4 mb-6 border"></div>
+
+        <!-- Cartões das Duas Vias (Regular + NPH) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <!-- VIA 1: INSULINA REGULAR -->
+          <div class="bg-sky-50/90 border-2 border-sky-200 rounded-3xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="bg-sky-700 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wide">
+                  Via 1 • Ação Rápida
+                </span>
+                <span class="text-xs font-bold text-sky-800">Correção</span>
+              </div>
+              <h3 class="text-lg font-extrabold text-slate-900">Insulina Regular</h3>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                Registre somente a quantidade efetivamente aplicada conforme a prescrição individual. O aplicativo não calcula nem recomenda dose.
+              </p>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-sky-200/80">
+              <div class="flex items-baseline justify-between">
+                <label for="calc-regular-override" class="text-sm font-bold text-slate-700">Regular aplicada (registrar):</label>
+                <div class="text-right flex items-center gap-2">
+                  <input type="number" id="calc-regular-override" min="0" max="200" step="0.5" value="0" oninput="updateCombinedSummary()" class="w-24 text-right text-2xl sm:text-3xl font-extrabold text-sky-800 bg-white border-2 border-sky-300 rounded-xl px-3 py-1 outline-none focus:border-sky-600" />
+                  <span class="text-base font-bold text-sky-800">UI</span>
+                </div>
+              </div>
+              <p id="res-regular-detail" class="text-xs text-slate-600 mt-2 leading-relaxed">
+                Informe a glicemia e registre a dose efetivamente aplicada, se houver.
+              </p>
+            </div>
+          </div>
+
+          <!-- VIA 2: INSULINA NPH -->
+          <div class="bg-teal-50/90 border-2 border-teal-200 rounded-3xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="bg-teal-700 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wide">
+                  Via 2 • Basal / Lenta
+                </span>
+                <span class="text-xs font-bold text-teal-800">Prescrição Fixa</span>
+              </div>
+              <h3 class="text-lg font-extrabold text-slate-900">Insulina NPH</h3>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                A dose prescrita no perfil é apenas referência. Digite aqui somente a quantidade realmente aplicada.
+              </p>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-teal-200/80">
+              <div class="flex items-center justify-between gap-2">
+                <label for="calc-nph-override" class="text-sm font-bold text-slate-700">NPH aplicada (UI):</label>
+                <input
+                  type="number"
+                  id="calc-nph-override"
+                  min="0"
+                  max="120"
+                  value=""
+                  placeholder="0"
+                  oninput="updateCombinedSummary()"
+                  class="w-24 text-right text-2xl sm:text-3xl font-extrabold text-teal-800 bg-white border-2 border-teal-300 rounded-xl px-3 py-1 outline-none focus:border-teal-600"
+                />
+              </div>
+              <p id="calc-nph-reference" class="text-xs text-slate-600 mt-2">A dose prescrita no perfil é apenas referência. Digite somente a quantidade realmente aplicada.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumo Claro de Aplicação + Observações + Botão Salvar -->
+        <div class="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span class="text-xs uppercase tracking-wider font-bold text-slate-400 block">Total registrado neste horário</span>
+              <p id="res-application-summary" class="text-sm sm:text-base font-semibold text-sky-300 mt-0.5">
+                Informe a glicemia e registre as doses realmente aplicadas.
+              </p>
+            </div>
+            <div class="text-right">
+              <span id="res-total-dose" class="text-3xl sm:text-4xl font-extrabold text-emerald-400">14</span>
+              <span class="text-base font-bold text-emerald-300">UI totais</span>
+            </div>
+          </div>
+
+          <div class="bg-white/10 rounded-2xl p-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
+            🩺 <strong>Segurança:</strong> este campo registra doses já prescritas/aplicadas; não calcula doses. Nunca ajuste, repita ou misture insulinas por conta própria.
+          </div>
+
+          <div>
+            <label for="calc-notes" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+              Observações para o Nefrologista (Opcional)
+            </label>
+            <input
+              type="text"
+              id="calc-notes"
+              placeholder="Ex: Dia de hemodiálise, pouco apetite, tontura leve, febre..."
+              class="w-full bg-white/10 border border-white/20 focus:border-sky-400 rounded-xl px-4 py-3 text-sm sm:text-base text-white placeholder-slate-400 outline-none"
+            />
+          </div>
+
+          <button
+            onclick="saveMeasurement()"
+            class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-slate-950 font-extrabold text-base sm:text-lg py-4 px-6 rounded-2xl shadow-lg transition flex items-center justify-center gap-2"
+          >
+            <span>✅</span> Salvar Registro no Histórico
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: HISTÓRICO & RELATÓRIO MÉDICO ==================== -->
+    <section id="tab-history" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 flex items-center gap-2">
+              <span>📋</span> Histórico & Relatório Médico
+            </h2>
+            <p class="text-sm text-slate-600">Registros salvos para acompanhamento no SUS / Nefrologista</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              onclick="exportHistoryBackup()"
+              class="bg-emerald-700 hover:bg-emerald-800 active:scale-[0.98] text-white font-bold text-xs sm:text-sm px-3.5 py-3 rounded-2xl shadow-sm transition flex items-center gap-1.5"
+              title="Salvar uma cópia do histórico e perfil como arquivo no celular"
+            >
+              <span>📥</span> Salvar cópia no celular
+            </button>
+            <button
+              onclick="document.getElementById('history-backup-file').click()"
+              class="bg-indigo-50 hover:bg-indigo-100 active:scale-[0.98] text-indigo-800 font-bold text-xs sm:text-sm px-3.5 py-3 rounded-2xl border border-indigo-200 transition flex items-center gap-1.5"
+              title="Importar uma cópia JSON ou relatório PDF do GlicoRenal"
+            >
+              <span>📂</span> Importar histórico
+            </button>
+            <input id="history-backup-file" type="file" accept=".json,.pdf,application/json,application/pdf" class="hidden" onchange="importHistoryBackup(event)">
+            <button
+              onclick="openPrintReport()"
+              class="bg-sky-700 hover:bg-sky-800 active:scale-[0.98] text-white font-bold text-sm px-4 py-3 rounded-2xl shadow-md transition flex items-center gap-2"
+            >
+              <span>🖨️</span> Gerar Relatório Médico / Imprimir
+            </button>
+            <button
+              onclick="requestClearHistory()"
+              class="bg-red-50 hover:bg-red-100 active:scale-[0.98] text-red-700 font-bold text-xs sm:text-sm px-3.5 py-3 rounded-2xl border border-red-200 transition flex items-center gap-1.5"
+              title="Apagar todas as medições registradas"
+            >
+              <span>🗑️</span> Limpar Dados
+            </button>
+            <button
+              onclick="requestResetDemoData()"
+              class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm px-3.5 py-3 rounded-2xl border border-slate-300 transition"
+              title="Restaurar registros de exemplo"
+            >
+              🔄 Resetar Exemplos
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs sm:text-sm text-emerald-950">
+          <strong>Seus dados ficam salvos neste navegador neste aparelho.</strong>
+          Você pode importar um relatório PDF gerado pelo GlicoRenal ou uma cópia JSON. “Salvar cópia no celular” cria um arquivo de segurança para recuperar seus registros depois.
+        </div>
+
+        <!-- Barra de Confirmação Inline para Limpar Dados -->
+        <div id="clear-history-confirm-bar" class="hidden mb-6 bg-red-50 border border-red-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <span class="text-sm font-bold text-red-950">Deseja apagar todas as medições registradas do histórico?</span>
+          <div class="flex gap-2">
+            <button onclick="confirmClearHistory()" class="bg-red-700 hover:bg-red-800 text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-xl">Sim, limpar dados</button>
+            <button onclick="cancelClearHistory()" class="bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl border border-slate-300">Cancelar</button>
+          </div>
+        </div>
+
+        <!-- Barra de Confirmação Inline para Reset (sem window.confirm) -->
+        <div id="reset-confirm-bar" class="hidden mb-6 bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <span class="text-sm font-bold text-amber-950">Deseja substituir o histórico atual pelos dados iniciais de demonstração?</span>
+          <div class="flex gap-2">
+            <button onclick="confirmResetDemoData()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-xl">Sim, restaurar</button>
+            <button onclick="cancelResetDemoData()" class="bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl border border-slate-300">Cancelar</button>
+          </div>
+        </div>
+
+        <!-- Cards de Resumo Estatístico -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+            <span class="text-xs font-bold text-slate-500 block">Média Numérica</span>
+            <span id="stat-avg-glucose" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 block">-- mg/dL</span>
+          </div>
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4">
+            <span class="text-xs font-bold text-sky-700 block">Total de Medições</span>
+            <span id="stat-total-count" class="text-xl sm:text-2xl font-extrabold text-sky-900 mt-1 block">0</span>
+          </div>
+          <div class="bg-red-950 border border-red-800 rounded-2xl p-4 text-white">
+            <span class="text-xs font-bold text-red-200 block">Episódios HI (&gt;700)</span>
+            <span id="stat-hi-count" class="text-xl sm:text-2xl font-extrabold text-white mt-1 block">0</span>
+          </div>
+          <div class="bg-red-50 border border-red-200 rounded-2xl p-4">
+            <span class="text-xs font-bold text-red-700 block">Hipoglicemias (&lt;70)</span>
+            <span id="stat-hypo-count" class="text-xl sm:text-2xl font-extrabold text-red-800 mt-1 block">0</span>
+          </div>
+        </div>
+
+        <!-- Análise inteligente do histórico: apoio à segurança, sem prescrever doses -->
+        <div class="bg-gradient-to-br from-indigo-50 to-sky-50 border-2 border-indigo-200 rounded-2xl p-4 sm:p-5 mb-6">
+          <div class="flex items-start gap-3 mb-3">
+            <div class="text-3xl">🧠</div>
+            <div class="min-w-0">
+              <h3 class="text-base sm:text-lg font-extrabold text-indigo-950">IA — Análise Inteligente da Glicemia</h3>
+              <p class="text-xs sm:text-sm text-indigo-800">Analisa os registros deste aparelho para identificar quedas, padrões por horário e pontos para conversar com sua equipe médica.</p>
+            </div>
+          </div>
+          <div id="ai-history-analysis" aria-live="polite" class="space-y-3">
+            <p class="text-sm text-slate-600">A análise será exibida quando houver registros no histórico.</p>
+          </div>
+          <div class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm text-amber-950 leading-relaxed">
+            <strong>Limite de segurança:</strong> esta análise automática não é uma IA médica, não prevê com certeza o que acontecerá e não determina quando ou quanto tomar de insulina. Não atrase, antecipe, aumente, reduza ou repita doses por causa do aplicativo. Como você relatou quedas com a prescrição atual, entre em contato com seu médico/equipe de diabetes o quanto antes para revisar o esquema.
+          </div>
+        </div>
+
+        <!-- Linha do Tempo Visual das Últimas Leituras -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Linha do Tempo Visual (Últimas Leituras)</h3>
+            <span class="text-xs text-slate-500">Faixa verde = Meta (70–150 mg/dL)</span>
+          </div>
+          <div id="history-visual-chart" class="flex items-end gap-2 sm:gap-3 h-40 pt-6 pb-2 px-2 bg-white rounded-xl border border-slate-200/80 overflow-x-auto">
+            <!-- Barras geradas via JS -->
+          </div>
+        </div>
+
+        <!-- Tabela Completa de Registros -->
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs sm:text-sm uppercase tracking-wider border-b border-slate-200">
+                <th class="py-3.5 px-4 font-extrabold">Data / Período</th>
+                <th class="py-3.5 px-4 font-extrabold">Glicemia</th>
+                <th class="py-3.5 px-4 font-extrabold">Regular</th>
+                <th class="py-3.5 px-4 font-extrabold">NPH</th>
+                <th class="py-3.5 px-4 font-extrabold">Observações</th>
+                <th class="py-3.5 px-3 font-extrabold text-center">Excluir</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-slate-200 text-sm sm:text-base">
+              <!-- Preenchido via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 4: PERFIL METABÓLICO & PRESCRIÇÃO BASE ==================== -->
+    <section id="tab-profile" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80">
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 mb-1 flex items-center gap-2">
+          <span>👤</span> Perfil Metabólico & Prescrição Base
+        </h2>
+        <p class="text-sm sm:text-base text-slate-600 mb-6">
+          Configure os dados do paciente e registre os parâmetros da prescrição vigente. Esses dados não geram recomendações de dose.
+        </p>
+
+        <form id="profile-form" onsubmit="saveProfile(event)" class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="prof-name" class="block text-sm font-bold text-slate-700 mb-1.5">Nome Completo</label>
+              <input type="text" id="prof-name" required class="w-full text-base font-semibold bg-slate-50 border-2 border-slate-300 focus:border-sky-600 focus:bg-white rounded-2xl px-4 py-3 outline-none" />
+            </div>
+
+            <div>
+              <label for="prof-age" class="block text-sm font-bold text-slate-700 mb-1.5">Idade (anos)</label>
+              <input type="number" id="prof-age" min="1" max="120" required class="w-full text-base font-semibold bg-slate-50 border-2 border-slate-300 focus:border-sky-600 focus:bg-white rounded-2xl px-4 py-3 outline-none" />
+            </div>
+
+            <div>
+              <label for="prof-weight" class="block text-sm font-bold text-slate-700 mb-1.5">Peso Atual (kg)</label>
+              <input type="number" id="prof-weight" step="0.1" min="20" max="300" required oninput="updateBMIInfo()" class="w-full text-base font-semibold bg-slate-50 border-2 border-slate-300 focus:border-sky-600 focus:bg-white rounded-2xl px-4 py-3 outline-none" />
+            </div>
+
+            <div>
+              <label for="prof-height" class="block text-sm font-bold text-slate-700 mb-1.5">Altura (cm)</label>
+              <input type="number" id="prof-height" min="80" max="240" required oninput="updateBMIInfo()" class="w-full text-base font-semibold bg-slate-50 border-2 border-slate-300 focus:border-sky-600 focus:bg-white rounded-2xl px-4 py-3 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="sm:col-span-2">
+              <label for="prof-renal-stage" class="block text-sm font-bold text-slate-700 mb-1.5">Estágio da Doença Renal Crônica (DRC)</label>
+              <select id="prof-renal-stage" required onchange="updateBMIInfo()" class="w-full text-base font-semibold bg-slate-50 border-2 border-slate-300 focus:border-sky-600 focus:bg-white rounded-2xl px-4 py-3.5 outline-none">
+                <option value="">Selecione o estágio renal</option>
+                <option value="Estágio 1-2 (Leve)">Estágio 1–2 — Função renal preservada / leve</option>
+                <option value="Estágio 3 (Moderada)">Estágio 3 — Insuficiência renal moderada</option>
+                <option value="Estágio 4 (Avançada)">Estágio 4 — Insuficiência renal avançada (Pré-diálise)</option>
+                <option value="Estágio 5 / Diálise">Estágio 5 / Diálise — Hemodiálise ou Diálise Peritoneal</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="prof-target-glucose" class="block text-sm font-bold text-slate-700 mb-1.5">Meta Glicêmica (mg/dL)</label>
+              <input type="number" id="prof-target-glucose" min="90" max="180" required class="w-full text-base font-extrabold text-sky-900 bg-sky-50/70 border-2 border-sky-200 focus:border-sky-600 focus:bg-white rounded-2xl px-4 py-3 outline-none" />
+            </div>
+          </div>
+
+          <!-- Card Automático de IMC e Explicação do Ajuste Protetor Renal -->
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 sm:p-5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-bold text-sky-900">IMC Calculado Automaticamente:</span>
+              <span id="prof-bmi-badge" class="bg-sky-700 text-white text-sm sm:text-base font-extrabold px-3.5 py-1 rounded-full">
+                26.8 kg/m² (Sobrepeso)
+              </span>
+            </div>
+            <p id="prof-educational-note" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+          </div>
+
+          <!-- Configuração flexível das insulinas: padrão GlobalX, editável em caso de troca -->
+          <div class="rounded-2xl border-2 border-indigo-200 bg-indigo-50/70 p-4 sm:p-5 space-y-4">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-indigo-950">💉 Insulinas em uso — configuração editável</h3>
+              <p class="text-xs sm:text-sm text-indigo-900 mt-1">Padrão cadastrado: GlobalX. Se houver troca de marca ou tipo, altere aqui. Esta configuração identifica o produto, mas não calcula dose nem prevê o efeito individual da insulina.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="prof-regular-insulin" class="block text-sm font-bold text-slate-700 mb-1.5">Insulina Regular</label>
+                <select id="prof-regular-insulin" class="w-full bg-white border-2 border-indigo-200 rounded-xl px-3 py-3 font-semibold">
+                  <option value="USLIN R — Regular (GlobalX)">USLIN R — Regular (GlobalX)</option>
+                  <option value="Regular humana — outra marca">Regular humana — outra marca</option>
+                  <option value="Outra / não identificada">Outra / não identificada</option>
+                </select>
+                <input id="prof-regular-other" type="text" placeholder="Nome da outra insulina (opcional)" class="mt-2 w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="prof-nph-insulin" class="block text-sm font-bold text-slate-700 mb-1.5">Insulina NPH</label>
+                <select id="prof-nph-insulin" class="w-full bg-white border-2 border-indigo-200 rounded-xl px-3 py-3 font-semibold">
+                  <option value="USLIN N — NPH (GlobalX)">USLIN N — NPH (GlobalX)</option>
+                  <option value="NPH humana — outra marca">NPH humana — outra marca</option>
+                  <option value="Outra / não identificada">Outra / não identificada</option>
+                </select>
+                <input id="prof-nph-other" type="text" placeholder="Nome da outra insulina (opcional)" class="mt-2 w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <label class="flex items-start gap-2 text-sm text-slate-800"><input id="prof-dialysis" type="checkbox" class="mt-1 w-4 h-4" checked /> <span><strong>Faço hemodiálise</strong><span class="block text-xs text-slate-600">Ativa alertas de contexto para comparar dias de sessão e dias sem sessão.</span></span></label>
+            <div class="rounded-xl bg-white border border-amber-300 p-3 text-xs text-amber-950">Se trocar de insulina, registre a nova identificação e confirme com a equipe de saúde. O tempo de ação varia entre produtos e pessoas; hemodiálise e função renal podem alterar a resposta. O aplicativo não deve usar uma tabela genérica para prever queda em mg/dL ou orientar aplicação.</div>
+          </div>
+
+          <!-- Doses Fixas de Insulina NPH -->
+          <div class="pt-3 border-t border-slate-200">
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-800 mb-1">Doses Fixas Prescritas de Insulina NPH</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mb-4">Informe as unidades de NPH receitadas para cada horário (deixe 0 se não aplicar naquele turno).</p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label for="prof-nph-morning" class="block text-xs font-bold uppercase text-slate-600 mb-1">Manhã (UI)</label>
+                <input type="number" id="prof-nph-morning" min="0" max="120" required class="w-full text-lg font-bold bg-teal-50/60 border-2 border-teal-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-teal-600" />
+              </div>
+              <div>
+                <label for="prof-nph-lunch" class="block text-xs font-bold uppercase text-slate-600 mb-1">Almoço (UI)</label>
+                <input type="number" id="prof-nph-lunch" min="0" max="120" required class="w-full text-lg font-bold bg-teal-50/60 border-2 border-teal-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-teal-600" />
+              </div>
+              <div>
+                <label for="prof-nph-dinner" class="block text-xs font-bold uppercase text-slate-600 mb-1">Jantar (UI)</label>
+                <input type="number" id="prof-nph-dinner" min="0" max="120" required class="w-full text-lg font-bold bg-teal-50/60 border-2 border-teal-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-teal-600" />
+              </div>
+              <div>
+                <label for="prof-nph-bedtime" class="block text-xs font-bold uppercase text-slate-600 mb-1">Ao Deitar (UI)</label>
+                <input type="number" id="prof-nph-bedtime" min="0" max="120" required class="w-full text-lg font-bold bg-teal-50/60 border-2 border-teal-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-teal-600" />
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full bg-sky-700 hover:bg-sky-800 active:scale-[0.99] text-white font-extrabold text-base sm:text-lg py-4 px-6 rounded-2xl shadow-md transition">
+            💾 Salvar Perfil e Prescrição Base
+          </button>
+        </form>
+
+        <!-- Botão Discreto de Limpar Dados -->
+        <div class="mt-6 pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <span class="text-xs sm:text-sm text-slate-500">Deseja zerar o histórico de medições ou iniciar um novo paciente?</span>
+          <button
+            type="button"
+            onclick="requestProfileClear()"
+            class="bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-2xl border border-red-200 transition flex items-center gap-1.5"
+          >
+            <span>🗑️</span> Limpar Dados
+          </button>
+        </div>
+
+        <div id="profile-clear-confirm-bar" class="hidden mt-3 bg-red-50 border border-red-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <span class="text-xs sm:text-sm font-bold text-red-950">Escolha o que deseja limpar:</span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="confirmClearHistory()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl">Só Histórico</button>
+            <button type="button" onclick="confirmFullReset()" class="bg-red-700 hover:bg-red-800 text-white font-bold text-xs px-3.5 py-2 rounded-xl">Tudo (Perfil + Histórico)</button>
+            <button type="button" onclick="cancelProfileClear()" class="bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs px-3.5 py-2 rounded-xl border border-slate-300">Cancelar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Navegação Inferior Fixa para Celular -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-lg z-30 px-2 py-1.5">
+    <div class="grid grid-cols-4 gap-1">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-sky-700 bg-sky-50 font-bold text-xs">
+        <span class="text-lg leading-none mb-1">🌡️</span>
+        <span>Painel</span>
+      </button>
+      <button onclick="switchTab('calculator')" data-tab="calculator" class="mobile-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-slate-500 font-semibold text-xs">
+        <span class="text-lg leading-none mb-1">💉</span>
+        <span>Calcular</span>
+      </button>
+      <button onclick="switchTab('history')" data-tab="history" class="mobile-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-slate-500 font-semibold text-xs">
+        <span class="text-lg leading-none mb-1">📋</span>
+        <span>Histórico</span>
+      </button>
+      <button onclick="switchTab('profile')" data-tab="profile" class="mobile-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-slate-500 font-semibold text-xs">
+        <span class="text-lg leading-none mb-1">👤</span>
+        <span>Perfil</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL DE RELATÓRIO MÉDICO / IMPRESSÃO ==================== -->
+  <div id="print-report-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden overflow-y-auto p-3 sm:p-6">
+    <div class="bg-white max-w-3xl mx-auto rounded-3xl shadow-2xl overflow-hidden my-4">
+      <!-- Barra de Controle do Modal (oculta na impressão) -->
+      <div class="no-print bg-slate-100 px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <span class="font-extrabold text-slate-800 text-sm sm:text-base">📄 Pré-visualização do Relatório para o Nefrologista</span>
+        <div class="flex gap-2">
+          <button onclick="window.print()" class="bg-sky-700 hover:bg-sky-800 text-white font-bold text-sm px-4 py-2.5 rounded-xl shadow flex items-center gap-1.5">
+            <span>🖨️</span> Imprimir / Salvar PDF
+          </button>
+          <button onclick="closePrintReport()" class="bg-white hover:bg-slate-200 text-slate-700 font-bold text-sm px-4 py-2.5 rounded-xl border border-slate-300">
+            Fechar
+          </button>
+        </div>
+      </div>
+
+      <!-- Conteúdo Imprimível do Relatório -->
+      <div class="p-6 sm:p-8 space-y-6 text-slate-900">
+        <div class="border-b-2 border-sky-800 pb-4 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-extrabold text-sky-900">Relatório de Monitoramento Glicêmico & Insulina</h1>
+            <p class="text-sm text-slate-600">Acompanhamento Ambulatorial — Diabetes & Doença Renal Crônica (SUS / Nefrologia)</p>
+          </div>
+          <div class="text-right text-xs text-slate-500">
+            <span class="block font-bold text-slate-700">Emitido em:</span>
+            <span id="rep-date">--/--/----</span>
+          </div>
+        </div>
+
+        <!-- Dados Antropométricos e Clínicos -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-sm">
+          <div>
+            <span class="text-xs text-slate-500 block font-bold">Paciente</span>
+            <strong id="rep-name">--</strong>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 block font-bold">Idade / IMC</span>
+            <strong id="rep-age-bmi">--</strong>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 block font-bold">Peso / Altura</span>
+            <strong id="rep-weight-height">--</strong>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 block font-bold">Estágio Renal / Meta</span>
+            <strong id="rep-renal">--</strong>
+          </div>
+        </div>
+
+        <!-- Resumo Estatístico -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
+          <div class="border border-slate-300 rounded-xl p-3">
+            <span class="text-xs text-slate-500 block">Glicemia Média Numérica</span>
+            <strong id="rep-avg-gluc" class="text-lg font-extrabold">--</strong>
+          </div>
+          <div class="border border-slate-300 rounded-xl p-3">
+            <span class="text-xs text-slate-500 block">Total de Medições</span>
+            <strong id="rep-total-count" class="text-lg font-extrabold">--</strong>
+          </div>
+          <div class="border border-slate-300 rounded-xl p-3">
+            <span class="text-xs text-slate-500 block">Episódios HI (&gt;700)</span>
+            <strong id="rep-hi-count" class="text-lg font-extrabold text-red-900">--</strong>
+          </div>
+          <div class="border border-slate-300 rounded-xl p-3">
+            <span class="text-xs text-slate-500 block">Episódios &lt; 70 mg/dL</span>
+            <strong id="rep-hypo" class="text-lg font-extrabold text-red-700">--</strong>
+          </div>
+        </div>
+
+        <!-- Tabela Detalhada -->
+        <div>
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700 mb-2">Histórico de Medições e Doses Registradas (Escala até 700 mg/dL + HI)</h2>
+          <table class="w-full text-left border border-slate-300 text-xs sm:text-sm">
+            <thead class="bg-slate-100 border-b border-slate-300">
+              <tr>
+                <th class="p-2.5 border-r border-slate-300">Data / Hora</th>
+                <th class="p-2.5 border-r border-slate-300">Período</th>
+                <th class="p-2.5 border-r border-slate-300">Glicemia</th>
+                <th class="p-2.5 border-r border-slate-300">Ins. Regular</th>
+                <th class="p-2.5 border-r border-slate-300">Ins. NPH</th>
+                <th class="p-2.5">Observações</th>
+              </tr>
+            </thead>
+            <tbody id="rep-table-body" class="divide-y divide-slate-300"></tbody>
+          </table>
+        </div>
+
+        <p class="text-xs text-slate-500 pt-2 border-t border-slate-200">
+          Relatório gerado pelo aplicativo educativo GlicoRenal. As doses registradas refletem o automonitoramento domiciliar para avaliação exclusiva do médico assistente.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== PERSISTÊNCIA E DADOS INICIAIS ====================
+    const STORAGE_KEY_PROFILE = 'glicorenal_profile_v2';
+    const STORAGE_KEY_RECORDS = 'glicorenal_records_v2';
+
+    const defaultProfile = {
+      name: 'Novo paciente',
+      age: '',
+      weight: '',
+      height: '',
+      renalStage: 'Estágio 5 / Diálise',
+      dialysis: true,
+      regularInsulin: 'USLIN R — Regular (GlobalX)',
+      nphInsulin: 'USLIN N — NPH (GlobalX)',
+      regularOther: '',
+      nphOther: '',
+      targetGlucose: '',
+      nphMorning: 0,
+      nphLunch: 0,
+      nphDinner: 0,
+      nphBedtime: 0
+    };
+
+    function getInitialRecords() {
+      // Histórico começa vazio: dados fictícios não devem ser confundidos com medições reais.
+      return [];
+    }
+
+    function loadProfile() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_PROFILE);
+        return saved ? { ...defaultProfile, ...JSON.parse(saved) } : { ...defaultProfile };
+      } catch (e) {
+        return { ...defaultProfile };
+      }
+    }
+
+    function loadRecords() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_RECORDS);
+        const parsed = saved ? JSON.parse(saved) : getInitialRecords();
+        return Array.isArray(parsed) ? parsed.filter(r => r && r.id != null && r.dateTime).sort((a,b) => Number(b.id)-Number(a.id)) : getInitialRecords();
+      } catch (e) {
+        return getInitialRecords();
+      }
+    }
+
+    let patientProfile = loadProfile();
+    let records = loadRecords();
+    let currentCalculatedRegular = 0;
+    let isHiMode = false;
+
+    function persistData() {
+      try {
+        localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(patientProfile));
+        localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(records));
+      } catch (e) {
+        console.warn('Armazenamento local indisponível.');
+      }
+    }
+
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    }
+
+    // ==================== AUXILIARES DE FORMATAÇÃO ====================
+    function formatGlucoseLabel(rec) {
+      if (rec.isHi || rec.glucose === 'HI') {
+        return 'HI (> 700 mg/dL)';
+      }
+      return `${rec.glucose} mg/dL`;
+    }
+
+    function getGlucoseBadgeClass(rec) {
+      if (rec.isHi || rec.glucose === 'HI') {
+        return 'bg-red-950 text-white border border-red-700';
+      }
+      const g = Number(rec.glucose);
+      if (g < 70) return 'bg-red-100 text-red-800';
+      if (g <= 150) return 'bg-emerald-100 text-emerald-800';
+      if (g <= 250) return 'bg-amber-100 text-amber-900';
+      if (g <= 400) return 'bg-orange-100 text-orange-900';
+      return 'bg-red-700 text-white';
+    }
+
+    // ==================== NAVEGAÇÃO ENTRE ABAS ====================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      const activeSec = document.getElementById(`tab-${tabName}`);
+      if (activeSec) activeSec.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'nav-btn flex-1 py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition bg-white text-sky-800 shadow';
+        } else {
+          btn.className = 'nav-btn flex-1 py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition text-white hover:bg-white/15';
+        }
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'mobile-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-sky-700 bg-sky-50 font-bold text-xs';
+        } else {
+          btn.className = 'mobile-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-slate-500 font-semibold text-xs';
+        }
+      });
+
+      if (tabName === 'calculator') {
+        onPeriodChange();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== NOTIFICAÇÃO FLUTUANTE (TOAST) ====================
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-message').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 4200);
+    }
+
+    function hideToast() {
+      document.getElementById('toast-box').classList.add('hidden');
+    }
+
+    // ==================== PERFIL METABÓLICO & IMC ====================
+    function populateProfileForm() {
+      document.getElementById('prof-name').value = patientProfile.name;
+      document.getElementById('prof-age').value = patientProfile.age;
+      document.getElementById('prof-weight').value = patientProfile.weight;
+      document.getElementById('prof-height').value = patientProfile.height;
+      document.getElementById('prof-renal-stage').value = patientProfile.renalStage;
+      document.getElementById('prof-regular-insulin').value = patientProfile.regularInsulin || 'USLIN R — Regular (GlobalX)';
+      document.getElementById('prof-nph-insulin').value = patientProfile.nphInsulin || 'USLIN N — NPH (GlobalX)';
+      document.getElementById('prof-regular-other').value = patientProfile.regularOther || '';
+      document.getElementById('prof-nph-other').value = patientProfile.nphOther || '';
+      document.getElementById('prof-dialysis').checked = patientProfile.dialysis !== false;
+      document.getElementById('prof-target-glucose').value = patientProfile.targetGlucose;
+      document.getElementById('prof-nph-morning').value = patientProfile.nphMorning;
+      document.getElementById('prof-nph-lunch').value = patientProfile.nphLunch;
+      document.getElementById('prof-nph-dinner').value = patientProfile.nphDinner;
+      document.getElementById('prof-nph-bedtime').value = patientProfile.nphBedtime;
+
+      document.getElementById('header-patient-name').textContent = patientProfile.name;
+      const stageParts = patientProfile.renalStage.split(' ');
+      document.getElementById('header-renal-stage').textContent = patientProfile.renalStage ? `DRC ${stageParts[0]} ${stageParts[1] || ''}` : 'Estágio não informado';
+      updateBMIInfo();
+    }
+
+    function updateBMIInfo() {
+      const w = parseFloat(document.getElementById('prof-weight').value);
+      const hCm = parseFloat(document.getElementById('prof-height').value);
+      if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(hCm) || hCm <= 0) {
+        document.getElementById('prof-bmi-badge').textContent = 'Aguardando peso e altura';
+        document.getElementById('prof-educational-note').textContent = 'Preencha peso e altura para calcular o IMC. Nenhum dado clínico fictício será usado.';
+        return;
+      }
+      const stage = document.getElementById('prof-renal-stage').value;
+      const hM = hCm / 100;
+      const bmi = w / (hM * hM);
+
+      let category = 'Peso adequado';
+      if (bmi < 18.5) category = 'Baixo peso';
+      else if (bmi >= 25 && bmi < 30) category = 'Sobrepeso';
+      else if (bmi >= 30) category = 'Obesidade';
+
+      document.getElementById('prof-bmi-badge').textContent = `${bmi.toFixed(1)} kg/m² (${category})`;
+
+      document.getElementById('prof-educational-note').textContent =
+        `IMC calculado: ${bmi.toFixed(1)} kg/m². O estágio renal é um dado de acompanhamento; não permite ao aplicativo estimar reduções individuais de insulina. A dose deve seguir a prescrição atual da equipe assistente.`;
+    }
+
+    function saveProfile(e) {
+      e.preventDefault();
+      patientProfile = {
+        name: document.getElementById('prof-name').value.trim(),
+        age: parseInt(document.getElementById('prof-age').value, 10),
+        weight: parseFloat(document.getElementById('prof-weight').value),
+        height: parseInt(document.getElementById('prof-height').value, 10),
+        renalStage: document.getElementById('prof-renal-stage').value,
+        dialysis: document.getElementById('prof-dialysis').checked,
+        regularInsulin: document.getElementById('prof-regular-insulin').value,
+        nphInsulin: document.getElementById('prof-nph-insulin').value,
+        regularOther: document.getElementById('prof-regular-other').value.trim(),
+        nphOther: document.getElementById('prof-nph-other').value.trim(),
+        targetGlucose: parseInt(document.getElementById('prof-target-glucose').value, 10) || 130,
+        nphMorning: parseInt(document.getElementById('prof-nph-morning').value, 10) || 0,
+        nphLunch: parseInt(document.getElementById('prof-nph-lunch').value, 10) || 0,
+        nphDinner: parseInt(document.getElementById('prof-nph-dinner').value, 10) || 0,
+        nphBedtime: parseInt(document.getElementById('prof-nph-bedtime').value, 10) || 0
+      };
+      persistData();
+      populateProfileForm();
+      onPeriodChange();
+      showToast('✅ Perfil metabólico e doses de NPH salvos!');
+    }
+
+    // ==================== PAINEL & TERMÔMETRO DE TENDÊNCIA ====================
+    function parseRecordDateTime(value) {
+      const match = String(value || '').match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/);
+      if (!match) return NaN;
+      return new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]), Number(match[4]), Number(match[5])).getTime();
+    }
+
+    function getGlucoseTrend(latest, previous) {
+      if (!latest || !previous || latest.isHi || previous.isHi || latest.glucose === 'HI' || previous.glucose === 'HI') return null;
+      const current = Number(latest.glucose);
+      const prior = Number(previous.glucose);
+      if (!Number.isFinite(current) || !Number.isFinite(prior)) return null;
+      const currentTime = parseRecordDateTime(latest.dateTime);
+      const priorTime = parseRecordDateTime(previous.dateTime);
+      const minutes = (currentTime - priorTime) / 60000;
+      // Leituras muito próximas ou muito distantes não permitem estimar uma taxa útil.
+      if (!Number.isFinite(minutes) || minutes < 5 || minutes > 360) return null;
+      const rate = (current - prior) / (minutes / 60); // mg/dL por hora; duas medições capilares não equivalem a monitorização contínua
+      let direction = 'stable';
+      let arrow = '→';
+      let label = 'Estável ou mudança lenta';
+      if (rate >= 60) { direction = 'rapid-rise'; arrow = '↑↑'; label = 'Elevação rápida entre medições'; }
+      else if (rate >= 25) { direction = 'rise'; arrow = '↗'; label = 'Tendência de elevação'; }
+      else if (rate <= -60) { direction = 'rapid-fall'; arrow = '↓↓'; label = 'Queda rápida entre medições'; }
+      else if (rate <= -25) { direction = 'fall'; arrow = '↘'; label = 'Tendência de queda'; }
+      return { rate, minutes, current, prior, direction, arrow, label, difference: current - prior };
+    }
+
+    function renderGlucoseTrendAlert(latest, trend) {
+      const wrap = document.getElementById('glucose-trend-alert');
+      const card = document.getElementById('glucose-trend-alert-card');
+      const icon = document.getElementById('glucose-trend-alert-icon');
+      const title = document.getElementById('glucose-trend-alert-title');
+      const message = document.getElementById('glucose-trend-alert-text');
+      const note = document.getElementById('glucose-trend-alert-note');
+      if (!latest) { wrap.classList.add('hidden'); return; }
+
+      const isHi = Boolean(latest.isHi || latest.glucose === 'HI');
+      const glucose = isHi ? 999 : Number(latest.glucose);
+      let level = '', heading = '', detail = '', symbol = '⚠️';
+      if (isHi) {
+        level = 'critical'; heading = 'ALERTA CRÍTICO — APARELHO EXIBIU HI';
+        detail = 'O aparelho indicou valor acima do limite de leitura. Procure avaliação médica urgente; não tente corrigir com doses repetidas por conta própria.';
+        symbol = '🆘';
+      } else if (glucose < 54) {
+        level = 'critical'; heading = 'ALERTA CRÍTICO — GLICEMIA MUITO BAIXA';
+        detail = `Última leitura: ${glucose} mg/dL. Siga imediatamente o plano de hipoglicemia orientado pela equipe de saúde. Se houver desmaio, convulsão ou incapacidade de engolir, acione o SAMU (192).`;
+        symbol = '🆘';
+      } else if (glucose < 70) {
+        level = 'critical'; heading = 'ATENÇÃO — GLICEMIA BAIXA';
+        detail = `Última leitura: ${glucose} mg/dL. Siga seu plano individual para hipoglicemia e confira novamente conforme orientação profissional.`;
+        symbol = '🚨';
+      } else if (glucose > 350) {
+        level = 'critical'; heading = 'ALERTA — GLICEMIA MUITO ALTA';
+        detail = `Última leitura: ${glucose} mg/dL. Procure orientação médica imediatamente, especialmente se houver vômitos, dor abdominal, sonolência ou dificuldade para respirar.`;
+        symbol = '🆘';
+      } else if (glucose > 250) {
+        level = 'warning'; heading = 'ATENÇÃO — GLICEMIA ELEVADA';
+        detail = `Última leitura: ${glucose} mg/dL. Siga o plano definido pela equipe de saúde; não faça doses extras sem prescrição.`;
+        symbol = '⚠️';
+      } else if (trend && trend.direction === 'rapid-fall') {
+        level = 'critical'; heading = 'ALERTA — GLICEMIA CAINDO RAPIDAMENTE';
+        detail = `Variação observada de ${trend.rate.toFixed(1)} mg/dL por hora entre medições. Confira a glicemia e siga seu plano de segurança; não ignore sintomas de hipoglicemia.`;
+        symbol = '⬇️';
+      } else if (trend && trend.direction === 'rapid-rise') {
+        level = 'warning'; heading = 'ATENÇÃO — GLICEMIA SUBINDO RAPIDAMENTE';
+        detail = `Variação observada de +${trend.rate.toFixed(1)} mg/dL por hora entre medições. Confira a medição e siga as orientações já prescritas pela equipe de saúde.`;
+        symbol = '⬆️';
+      } else if (trend && trend.direction === 'fall') {
+        level = 'warning'; heading = 'ATENÇÃO — TENDÊNCIA DE QUEDA';
+        detail = `Variação observada de ${trend.rate.toFixed(1)} mg/dL por hora entre medições. Observe sintomas e acompanhe conforme seu plano de cuidados.`;
+        symbol = '↘️';
+      } else if (trend && trend.direction === 'rise') {
+        level = 'warning'; heading = 'ATENÇÃO — TENDÊNCIA DE SUBIDA';
+        detail = `Variação observada de +${trend.rate.toFixed(1)} mg/dL por hora entre medições. Continue acompanhando e siga seu plano de cuidados.`;
+        symbol = '↗️';
+      }
+
+      if (!level) { wrap.classList.add('hidden'); return; }
+      wrap.classList.remove('hidden');
+      card.className = level === 'critical'
+        ? 'glicorenal-alert-flash rounded-2xl border-2 border-red-950 bg-red-700 text-white px-4 py-3.5 shadow-lg flex items-start gap-3'
+        : 'glicorenal-alert-flash rounded-2xl border-2 border-amber-800 bg-amber-500 text-slate-950 px-4 py-3.5 shadow-lg flex items-start gap-3';
+      icon.textContent = symbol;
+      title.textContent = heading;
+      message.textContent = detail;
+      note.textContent = trend
+        ? `Tendência observada entre duas medições capilares separadas por ${Math.round(trend.minutes)} min (aprox. ${trend.rate.toFixed(1)} mg/dL/h). Não é previsão garantida das próximas horas nem equivale a sensor contínuo.`
+        : 'Alerta baseado no valor da última medição registrada. O aplicativo não recebe dados contínuos de sensores.';
+    }
+
+    // Motor local e explicável: procura recorrência por período e direção recente.
+    // Não é modelo clínico validado e não estima valores futuros nem efeito de insulina.
+    function renderPatternEngine() {
+      const el = id => document.getElementById(id);
+      const valid = records.filter(r => !(r.isHi || r.glucose === 'HI') && Number.isFinite(Number(r.glucose)) && parseRecordDateTime(r.dateTime));
+      const latest = records[0];
+      const countEl = el('pattern-engine-count');
+      if (!latest) {
+        el('pattern-engine-status').textContent = 'Sem histórico';
+        el('pattern-engine-main').textContent = 'Registre medições reais para iniciar a análise.';
+        el('pattern-engine-detail').textContent = 'O motor precisa de uma sequência de registros com data, horário e período do dia.';
+        countEl.textContent = '0';
+        el('pattern-engine-period').textContent = '—';
+        el('pattern-engine-confidence').textContent = 'Insuficiente';
+        return;
+      }
+      const now = parseRecordDateTime(latest.dateTime);
+      const recent = valid.filter(r => now - parseRecordDateTime(r.dateTime) >= 0 && now - parseRecordDateTime(r.dateTime) <= 14*86400000);
+      countEl.textContent = String(recent.length);
+      const samePeriod = recent.filter(r => r.period === latest.period && r.id !== latest.id);
+      el('pattern-engine-period').textContent = `${samePeriod.length} anteriores`;
+      const ageHours = (Date.now() - now) / 3600000;
+      const lastThree = valid.slice(0,3).sort((a,b) => parseRecordDateTime(a.dateTime)-parseRecordDateTime(b.dateTime));
+      let direction = 'indefinida';
+      if (lastThree.length >= 3) {
+        const t0=parseRecordDateTime(lastThree[0].dateTime), t2=parseRecordDateTime(lastThree[2].dateTime);
+        if (t2>t0 && (t2-t0)<=8*3600000) {
+          const delta=Number(lastThree[2].glucose)-Number(lastThree[0].glucose);
+          if (delta>=40) direction='subida nos últimos registros';
+          else if (delta<=-40) direction='queda nos últimos registros';
+          else direction='sem mudança expressiva nos últimos registros';
+        }
+      }
+      if (recent.length < 8 || samePeriod.length < 3 || ageHours > 6 || direction === 'indefinida') {
+        el('pattern-engine-status').textContent = 'Dados insuficientes';
+        el('pattern-engine-main').textContent = 'Ainda não há base suficiente para apontar um padrão repetido com responsabilidade.';
+        el('pattern-engine-detail').textContent = `Foram encontrados ${recent.length} registros nos últimos 14 dias, ${samePeriod.length} no mesmo período do dia e tendência recente ${direction}. Registre as medições conforme a orientação da sua equipe; não faça medições extras ou altere tratamento só para alimentar o aplicativo.`;
+        el('pattern-engine-confidence').textContent = 'Baixa / insuficiente';
+        return;
+      }
+      const lows=samePeriod.filter(r=>Number(r.glucose)<70).length;
+      const highs=samePeriod.filter(r=>Number(r.glucose)>250).length;
+      const within=samePeriod.filter(r=>Number(r.glucose)>=70 && Number(r.glucose)<=180).length;
+      let finding='Os registros desse período variaram; não apareceu um padrão dominante.';
+      let status='Padrão variável';
+      if (lows>=2) { finding='Atenção: houve mais de um registro baixo neste mesmo período do dia. Isso merece revisão prioritária com sua equipe de saúde.'; status='Repetição de valores baixos'; }
+      else if (highs>=2) { finding='Atenção: houve mais de um registro muito elevado neste mesmo período do dia. Leve esse padrão à sua equipe de saúde.'; status='Repetição de valores altos'; }
+      else if (within>=Math.ceil(samePeriod.length*0.6)) { finding='A maioria dos registros anteriores deste período ficou entre 70 e 180 mg/dL. Isso descreve o histórico, não garante o próximo resultado.'; status='Histórico mais estável'; }
+      el('pattern-engine-status').textContent=status;
+      el('pattern-engine-main').textContent=finding;
+      el('pattern-engine-detail').textContent=`Nos últimos registros, foi observada ${direction}. Comparação baseada em ${samePeriod.length} medições anteriores de "${latest.period}" nos últimos 14 dias. A análise não calcula uma glicemia futura, não considera o efeito farmacológico individual da insulina e pode falhar entre medições.`;
+      el('pattern-engine-confidence').textContent='Moderada para padrão histórico';
+    }
+
+    function renderDashboard() {
+      const latest = records[0];
+      const dashGlucoseEl = document.getElementById('dash-current-glucose');
+      const dashUnitEl = document.getElementById('dash-current-unit');
+      const pointerLabel = document.getElementById('thermo-pointer-label');
+      const urgentBanner = document.getElementById('dash-urgent-alert-banner');
+      const urgentTitle = document.getElementById('dash-urgent-title');
+      const urgentDesc = document.getElementById('dash-urgent-desc');
+      const badge = document.getElementById('dash-zone-badge');
+      const trendIcon = document.getElementById('trend-icon');
+      const trendTitle = document.getElementById('trend-title');
+      const trendDesc = document.getElementById('trend-description');
+      const safetyText = document.getElementById('safety-tip-text');
+      const recentContainer = document.getElementById('dashboard-recent-list');
+      renderPatternEngine();
+
+      // Estado vazio quando o histórico foi limpo
+      if (!latest) {
+        document.getElementById('last-reading-time').textContent = 'Sem medições registradas';
+        urgentBanner.classList.add('hidden');
+        renderGlucoseTrendAlert(null, null);
+
+        dashGlucoseEl.textContent = '--';
+        dashGlucoseEl.className = 'text-4xl sm:text-5xl font-extrabold text-slate-400';
+        dashUnitEl.textContent = 'mg/dL';
+        dashUnitEl.className = 'text-base sm:text-lg font-bold text-slate-400';
+
+        badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-slate-200 text-slate-700';
+        badge.textContent = '📭 Aguardando primeira leitura';
+
+        document.getElementById('thermo-pointer').style.left = '24.5%';
+        pointerLabel.textContent = 'Sem leitura';
+        pointerLabel.className = 'bg-slate-600 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-full shadow whitespace-nowrap';
+
+        trendIcon.textContent = '🩺';
+        trendTitle.textContent = 'Pronto para iniciar o monitoramento';
+        trendDesc.textContent = 'Toque em "Registrar Medição" para registrar sua primeira glicemia e acompanhar o termômetro.';
+        safetyText.textContent = 'Pacientes com função renal reduzida eliminam a insulina mais lentamente. Se sentir suor frio, tremor, visão turva ou tontura, meça a glicemia imediatamente.';
+
+        recentContainer.innerHTML = `<p class="text-sm text-slate-500 text-center py-4">Nenhuma leitura registrada no histórico.</p>`;
+        return;
+      }
+
+      const previous = records[1] || null;
+      const latestIsHi = Boolean(latest.isHi || latest.glucose === 'HI');
+      const g = latestIsHi ? 750 : Number(latest.glucose);
+
+      document.getElementById('last-reading-time').textContent = `Última leitura: ${latest.dateTime}`;
+
+      if (latestIsHi) {
+        dashGlucoseEl.textContent = 'HI';
+        dashGlucoseEl.className = 'text-4xl sm:text-5xl font-black text-red-800';
+        dashUnitEl.textContent = '(> 700 mg/dL)';
+        dashUnitEl.className = 'text-sm sm:text-base font-extrabold text-red-700';
+        pointerLabel.textContent = 'HI (> 700)';
+        pointerLabel.className = 'bg-red-950 text-white text-xs font-black px-2.5 py-0.5 rounded-full shadow whitespace-nowrap border border-red-400';
+
+        urgentBanner.classList.remove('hidden');
+        urgentTitle.textContent = 'Urgência Médica Imediata: Aparelho Exibiu "HI" (> 700 mg/dL)';
+        urgentDesc.textContent = 'O glicosímetro atingiu o limite máximo de medição (> 700 mg/dL). Procure pronto-atendimento médico imediatamente e não aplique doses seguidas de insulina Regular sem supervisão presencial.';
+      } else {
+        dashGlucoseEl.textContent = g;
+        dashGlucoseEl.className = 'text-4xl sm:text-5xl font-extrabold text-slate-900';
+        dashUnitEl.textContent = 'mg/dL';
+        dashUnitEl.className = 'text-base sm:text-lg font-bold text-slate-500';
+        pointerLabel.textContent = `${g} mg/dL`;
+        pointerLabel.className = 'bg-slate-900 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-full shadow whitespace-nowrap';
+
+        if (g > 350) {
+          urgentBanner.classList.remove('hidden');
+          urgentTitle.textContent = `Urgência Médica Imediata: Glicemia Crítica (${g} mg/dL)`;
+          urgentDesc.textContent = 'Glicemia acima de 350 mg/dL representa risco agudo. Contate seu médico ou procure atendimento de urgência imediatamente, especialmente se houver sede excessiva, náuseas ou falta de ar.';
+        } else {
+          urgentBanner.classList.add('hidden');
+        }
+      }
+
+      // Posição proporcional nas 6 zonas:
+      // <70 (0-14%), 70-150 (14-35%), 151-250 (35-55%), 251-400 (55-73%), 401-700 (73-90%), HI (90-100%)
+      let posPercent = 30;
+      if (latestIsHi) {
+        posPercent = 95;
+      } else if (g < 70) {
+        posPercent = Math.max(3, ((g - 20) / 50) * 14);
+      } else if (g <= 150) {
+        posPercent = 14 + ((g - 70) / 80) * 21;
+      } else if (g <= 250) {
+        posPercent = 35 + ((g - 150) / 100) * 20;
+      } else if (g <= 400) {
+        posPercent = 55 + ((g - 250) / 150) * 18;
+      } else {
+        posPercent = Math.min(89, 73 + ((g - 400) / 300) * 17);
+      }
+      document.getElementById('thermo-pointer').style.left = `${posPercent}%`;
+
+      // Badge da zona atual
+      if (latestIsHi) {
+        badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-xs sm:text-sm font-black bg-red-950 text-white';
+        badge.textContent = '🆘 Extremo — HI (> 700 mg/dL)';
+      } else if (g < 70) {
+        badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-red-100 text-red-800';
+        badge.textContent = '🚨 Hipoglicemia (< 70 mg/dL)';
+      } else if (g <= 150) {
+        badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800';
+        badge.textContent = '✅ Alvo (70 - 150 mg/dL)';
+      } else if (g <= 250) {
+        badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-amber-100 text-amber-900';
+        badge.textContent = '⚠️ Atenção (151 - 250 mg/dL)';
+      } else if (g <= 400) {
+        badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-orange-100 text-orange-900';
+        badge.textContent = '🔥 Alta (251 - 400 mg/dL)';
+      } else {
+        badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-red-700 text-white';
+        badge.textContent = '🆘 Crítica (401 - 700 mg/dL)';
+      }
+
+      // Tendência estimada pela diferença entre as duas últimas medições com horário válido.
+      const glucoseTrend = getGlucoseTrend(latest, previous);
+      renderGlucoseTrendAlert(latest, glucoseTrend);
+      if (latestIsHi) {
+        trendIcon.textContent = '🆘';
+        trendTitle.textContent = 'Leitura HI — avaliação urgente';
+        trendDesc.textContent = 'O aparelho indicou valor acima do limite de leitura. Procure avaliação médica urgente.';
+        safetyText.textContent = 'Não tente corrigir uma leitura HI com doses repetidas de insulina por conta própria.';
+      } else if (g < 70) {
+        trendIcon.textContent = '🚨';
+        trendTitle.textContent = g < 54 ? 'Hipoglicemia importante (< 54 mg/dL)' : 'Hipoglicemia (< 70 mg/dL)';
+        trendDesc.textContent = 'Siga seu plano individual para hipoglicemia orientado pela equipe de saúde. O aplicativo não calcula tratamento ou dose.';
+        safetyText.textContent = 'Se houver desmaio, convulsão ou incapacidade de engolir, acione o SAMU (192).';
+      } else if (glucoseTrend) {
+        trendIcon.textContent = glucoseTrend.arrow;
+        trendTitle.textContent = glucoseTrend.label;
+        trendDesc.textContent = `Variação estimada: ${glucoseTrend.difference >= 0 ? '+' : ''}${glucoseTrend.difference} mg/dL em ${Math.round(glucoseTrend.minutes)} minutos (${glucoseTrend.rate >= 0 ? '+' : ''}${glucoseTrend.rate.toFixed(1)} mg/dL/h). Essa estimativa usa apenas registros manuais.`;
+        safetyText.textContent = 'As setas indicam apenas a variação entre medições registradas; não substituem um sensor contínuo nem a orientação da equipe de saúde.';
+      } else {
+        trendIcon.textContent = '→';
+        trendTitle.textContent = g > 180 ? 'Acompanhamento de glicemia elevada' : 'Tendência ainda não determinada';
+        trendDesc.textContent = 'Registre outra medição com data e horário para comparar. Para estimar a velocidade, o intervalo entre registros deve ser de 5 minutos a 6 horas.';
+        safetyText.textContent = 'O aplicativo só estima a tendência entre medições digitadas; não acompanha a glicemia continuamente.';
+      }
+
+      // Lista das últimas 3 leituras
+      recentContainer.innerHTML = records.slice(0, 3).map(rec => {
+        const pillColor = getGlucoseBadgeClass(rec);
+        const label = formatGlucoseLabel(rec);
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <span class="text-xs font-bold text-slate-500 block">${escapeHtml(rec.dateTime)} • ${escapeHtml(rec.period)}</span>
+              <span class="text-sm text-slate-700">${escapeHtml(rec.notes || 'Sem observações')}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="px-3 py-1 rounded-full text-sm font-extrabold ${pillColor}">${label}</span>
+              <div class="text-right text-xs font-bold text-slate-600">
+                <span class="block text-sky-700">Reg: ${rec.regular} UI</span>
+                <span class="block text-teal-700">NPH: ${rec.nph} UI</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== CALCULADORA EM DUAS VIAS ====================
+    function toggleHiReading(forceState) {
+      isHiMode = typeof forceState === 'boolean' ? forceState : !isHiMode;
+      const numericWrapper = document.getElementById('numeric-glucose-wrapper');
+      const hiDisplay = document.getElementById('hi-glucose-display');
+      const btnToggle = document.getElementById('btn-toggle-hi');
+      const glucoseInput = document.getElementById('calc-glucose');
+
+      if (isHiMode) {
+        numericWrapper.classList.add('hidden');
+        hiDisplay.classList.remove('hidden');
+        glucoseInput.disabled = true;
+        btnToggle.className = 'mt-2.5 w-full py-3 px-3 rounded-xl font-extrabold text-xs sm:text-sm border-2 border-red-900 bg-red-800 text-white transition flex items-center justify-center gap-2 shadow';
+        btnToggle.innerHTML = '<span>✓</span> Modo HI Ativo (&gt; 700 mg/dL) — Clique para voltar';
+      } else {
+        numericWrapper.classList.remove('hidden');
+        hiDisplay.classList.add('hidden');
+        glucoseInput.disabled = false;
+        btnToggle.className = 'mt-2.5 w-full py-3 px-3 rounded-xl font-extrabold text-xs sm:text-sm border-2 border-red-700 bg-red-50 hover:bg-red-100 text-red-900 transition flex items-center justify-center gap-2 shadow-sm';
+        btnToggle.innerHTML = '<span>🆘</span> Aparelho exibiu HI (&gt; 700 mg/dL)';
+      }
+
+      calculateInsulin();
+    }
+
+    function adjustGlucose(delta) {
+      if (isHiMode) toggleHiReading(false);
+      const input = document.getElementById('calc-glucose');
+      const current = parseFloat(input.value) || 150;
+      input.value = Math.min(700, Math.max(20, current + delta));
+      calculateInsulin();
+    }
+
+    function setQuickGlucose(val) {
+      if (isHiMode) toggleHiReading(false);
+      document.getElementById('calc-glucose').value = val;
+      calculateInsulin();
+    }
+
+    function getPrescribedNphForPeriod(period) {
+      if (period.includes('Café')) return patientProfile.nphMorning;
+      if (period.includes('Almoço')) return patientProfile.nphLunch;
+      if (period.includes('Jantar')) return patientProfile.nphDinner;
+      if (period.includes('Deitar')) return patientProfile.nphBedtime;
+      return 0; // Madrugada / Extra
+    }
+
+    function onPeriodChange() {
+      const period = document.getElementById('calc-period').value;
+      document.getElementById('calc-nph-override').value = '';
+      const prescribed = getPrescribedNphForPeriod(period);
+      const note = document.getElementById('calc-nph-reference');
+      if (note) note.textContent = `Referência cadastrada na prescrição para este horário: ${prescribed} UI. Digite separadamente a dose realmente aplicada.`;
+      calculateInsulin();
+    }
+
+    function calculateInsulin() {
+      const glucoseInput = document.getElementById('calc-glucose');
+      const glucoseVal = isHiMode ? 701 : Number(glucoseInput.value);
+      const statusBanner = document.getElementById('calc-status-banner');
+      const regDetail = document.getElementById('res-regular-detail');
+      const regularInput = document.getElementById('calc-regular-override');
+      currentCalculatedRegular = Math.max(0, Number(regularInput?.value) || 0);
+
+      if (!isHiMode && (!glucoseInput.value || !Number.isFinite(glucoseVal))) {
+        statusBanner.classList.add('hidden');
+        regDetail.textContent = 'Registre apenas a dose efetivamente aplicada conforme a prescrição.';
+        updateCombinedSummary();
+        return;
+      }
+      if (!isHiMode && (glucoseVal < 20 || glucoseVal > 700)) {
+        statusBanner.className = 'rounded-2xl p-4 mb-6 border bg-amber-50 border-amber-300 text-amber-950 text-sm font-semibold';
+        statusBanner.textContent = 'Informe um valor entre 20 e 700 mg/dL ou selecione HI se foi exatamente o que apareceu no aparelho.';
+        statusBanner.classList.remove('hidden');
+        updateCombinedSummary();
+        return;
+      }
+
+      let message = '';
+      let cls = 'rounded-2xl p-4 mb-6 border bg-sky-50 border-sky-300 text-sky-950 text-sm sm:text-base font-semibold';
+      if (isHiMode) {
+        message = '🆘 O aparelho exibiu HI. Procure avaliação médica urgente. Não tente corrigir com doses extras ou repetidas sem orientação profissional.';
+        cls = 'rounded-2xl p-4 sm:p-5 mb-6 border-2 bg-red-900 border-red-950 text-white text-sm sm:text-base font-bold shadow-lg';
+      } else if (glucoseVal < 70) {
+        message = '🚨 Glicemia abaixo de 70 mg/dL. Não use este aplicativo para calcular correção. Siga seu plano de tratamento da hipoglicemia; se houver desmaio, convulsão, confusão intensa ou incapacidade de engolir, alguém deve acionar o SAMU (192).';
+        cls = 'rounded-2xl p-4 mb-6 border bg-red-50 border-red-300 text-red-900 text-sm sm:text-base font-semibold';
+      } else if (glucoseVal > 350) {
+        message = `🆘 Glicemia muito elevada (${glucoseVal} mg/dL). Procure orientação médica imediata, especialmente se houver vômitos, dor abdominal, respiração difícil, sonolência ou confusão. Não faça correções repetidas por conta própria.`;
+        cls = 'rounded-2xl p-4 mb-6 border-2 bg-red-700 border-red-900 text-white text-sm sm:text-base font-bold shadow-md';
+      } else if (glucoseVal > 250) {
+        message = '🔥 Glicemia elevada. Siga o plano escrito fornecido pela equipe de saúde e procure orientação se persistir ou houver sintomas.';
+        cls = 'rounded-2xl p-4 mb-6 border bg-orange-50 border-orange-300 text-orange-950 text-sm sm:text-base font-semibold';
+      } else if (glucoseVal > 150) {
+        message = '⚠️ Valor acima da faixa de referência exibida pelo aplicativo. Registre o resultado e siga a orientação individual da equipe assistente.';
+        cls = 'rounded-2xl p-4 mb-6 border bg-amber-50 border-amber-300 text-amber-950 text-sm sm:text-base font-semibold';
+      } else {
+        message = 'ℹ️ Leitura registrada para acompanhamento. Não altere a dose com base apenas nesta tela.';
+      }
+      statusBanner.className = cls;
+      statusBanner.textContent = message;
+      statusBanner.classList.remove('hidden');
+      regDetail.textContent = 'O aplicativo não calcula dose de Regular. Registre somente o que foi efetivamente aplicado conforme orientação médica.';
+      updateCombinedSummary();
+    }
+
+    function updateCombinedSummary() {
+      const nphRaw = document.getElementById('calc-nph-override').value;
+      const nphVal = nphRaw === '' ? 0 : Math.max(0, Number(nphRaw) || 0);
+      currentCalculatedRegular = Math.max(0, Number(document.getElementById('calc-regular-override').value) || 0);
+      const total = currentCalculatedRegular + nphVal;
+      document.getElementById('res-total-dose').textContent = total;
+      document.getElementById('res-application-summary').textContent =
+        `Registro: ${currentCalculatedRegular} UI Regular + ${nphVal} UI NPH`; 
+    }
+
+    function saveMeasurement() {
+      const glucoseVal = parseFloat(document.getElementById('calc-glucose').value);
+      if (!isHiMode && (isNaN(glucoseVal) || glucoseVal < 20 || glucoseVal > 700)) {
+        showToast('⚠️ Informe uma glicemia entre 20 e 700 mg/dL ou clique em "Aparelho exibiu HI".');
+        document.getElementById('calc-glucose').focus();
+        return;
+      }
+
+      const period = document.getElementById('calc-period').value;
+      const regularVal = Number(document.getElementById('calc-regular-override').value);
+      const nphRaw = document.getElementById('calc-nph-override').value;
+      const nphVal = nphRaw === '' ? 0 : Number(nphRaw);
+      if (!Number.isFinite(regularVal) || regularVal < 0 || regularVal > 200 || !Number.isFinite(nphVal) || nphVal < 0 || nphVal > 120) {
+        showToast('Confira as doses registradas: Regular 0–200 UI e NPH 0–120 UI.');
+        return;
+      }
+      currentCalculatedRegular = regularVal;
+      let notes = document.getElementById('calc-notes').value.trim();
+      if (isHiMode && !notes) {
+        notes = 'Aparelho exibiu HI (> 700 mg/dL) — encaminhado para avaliação médica urgente.';
+      }
+
+      const now = new Date();
+      const day = String(now.getDate()).padStart(2, '0');
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const year = now.getFullYear();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const mins = String(now.getMinutes()).padStart(2, '0');
+
+      const newRecord = {
+        id: Date.now(),
+        dateTime: `${day}/${month}/${year} ${hours}:${mins}`,
+        period,
+        glucose: isHiMode ? 'HI' : Math.round(glucoseVal),
+        isHi: isHiMode,
+        regular: regularVal,
+        nph: nphVal,
+        notes
+      };
+
+      records.unshift(newRecord);
+      persistData();
+
+      if (isHiMode) toggleHiReading(false);
+      document.getElementById('calc-glucose').value = '';
+      document.getElementById('calc-notes').value = '';
+      document.getElementById('calc-regular-override').value = '0';
+      calculateInsulin();
+
+      renderDashboard();
+      renderHistory();
+      showToast('✅ Registro salvo no histórico com sucesso!');
+      switchTab('dashboard');
+    }
+
+    // ==================== HISTÓRICO, GRÁFICO VISUAL E ESTATÍSTICAS ====================
+    function computeStats() {
+      if (records.length === 0) {
+        return { avgGlucoseLabel: '-- mg/dL', totalCount: 0, hiCount: 0, hypoCount: 0 };
+      }
+
+      const numericRecords = records.filter(r => !r.isHi && r.glucose !== 'HI' && !isNaN(Number(r.glucose)));
+      const hiCount = records.filter(r => r.isHi || r.glucose === 'HI').length;
+      const hypoCount = numericRecords.filter(r => Number(r.glucose) < 70).length;
+
+      const avgGlucoseLabel = numericRecords.length > 0
+        ? `${Math.round(numericRecords.reduce((acc, r) => acc + Number(r.glucose), 0) / numericRecords.length)} mg/dL`
+        : 'Apenas HI';
+
+      return {
+        avgGlucoseLabel,
+        totalCount: records.length,
+        hiCount,
+        hypoCount
+      };
+    }
+
+    // Análise estruturada de segurança. Não recomenda doses nem altera prescrições.
+    function buildMedicalSummary() {
+      const numeric = records
+        .filter(r => !(r.isHi || r.glucose === 'HI') && Number.isFinite(Number(r.glucose)))
+        .map(r => ({ ...r, value: Number(r.glucose) }));
+      const lows = numeric.filter(r => r.value < 70);
+      const level2 = numeric.filter(r => r.value < 54);
+      const level3 = numeric.filter(r => r.value < 40);
+      const highs = numeric.filter(r => r.value > 250);
+      const avg = numeric.length
+        ? Math.round(numeric.reduce((sum, r) => sum + r.value, 0) / numeric.length)
+        : null;
+      const fmt = r => `${r.dateTime || 'data/hora não informada'} — ${r.value} mg/dL`;
+      const doseContext = lows.map(r => {
+        const reg = Number(r.regular || 0);
+        const nph = Number(r.nph || 0);
+        return `${fmt(r)}; Regular registrada no mesmo lançamento: ${reg} UI; NPH: ${nph} UI`;
+      });
+      const highContext = highs.map(r => {
+        return `${fmt(r)}; Regular: ${Number(r.regular || 0)} UI; NPH: ${Number(r.nph || 0)} UI`;
+      });
+
+      return {
+        numeric, lows, level2, level3, highs, avg, doseContext, highContext
+      };
+    }
+
+    function copyMedicalSummary() {
+      const a = buildMedicalSummary();
+      const lines = [
+        'RESUMO DE GLICEMIA PARA AVALIAÇÃO MÉDICA — GLICORENAL',
+        `Medições numéricas: ${a.numeric.length}`,
+        `Média aritmética das medições: ${a.avg == null ? 'não disponível' : a.avg + ' mg/dL'}`,
+        `Leituras abaixo de 70 mg/dL: ${a.lows.length}`,
+        `Leituras abaixo de 54 mg/dL: ${a.level2.length}`,
+        `Leituras abaixo de 40 mg/dL: ${a.level3.length}`,
+        `Leituras acima de 250 mg/dL: ${a.highs.length}`,
+        '',
+        'EPISÓDIOS BAIXOS E DOSES LANÇADAS NO MESMO REGISTRO:',
+        ...(a.doseContext.length ? a.doseContext : ['Nenhum episódio baixo registrado.']),
+        '',
+        'LEITURAS ACIMA DE 250 mg/dL:',
+        ...(a.highContext.length ? a.highContext : ['Nenhuma.']),
+        '',
+        'OBSERVAÇÃO: doses no mesmo lançamento não provam causa ou relação temporal. Este resumo não calcula doses nem substitui avaliação médica.',
+        `Perfil renal cadastrado: ${patientProfile.renalStage || 'não informado'}`,
+        `Idade cadastrada: ${patientProfile.age || 'não informada'}`
+      ];
+      const text = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast('Resumo médico copiado.'))
+          .catch(() => showToast('Não foi possível copiar. Use o relatório para mostrar os dados ao médico.'));
+      } else {
+        showToast('Seu navegador não permite copiar automaticamente. Use o relatório na tela.');
+      }
+    }
+
+    function renderAIHistoryAnalysis() {
+      const target = document.getElementById('ai-history-analysis');
+      if (!target) return;
+      const a = buildMedicalSummary();
+      const { numeric, lows, level2, level3, highs, avg } = a;
+      const inRange = numeric.filter(r => r.value >= 70 && r.value <= 150);
+      const insulinEntries = records.filter(r => Number(r.regular || 0) > 0 || Number(r.nph || 0) > 0);
+      const lowWithRecordedInsulin = lows.filter(r => Number(r.regular || 0) > 0 || Number(r.nph || 0) > 0);
+      const esc = s => escapeHtml(String(s));
+      const insulinConfig = `${patientProfile.regularInsulin || 'USLIN R — Regular (GlobalX)'} / ${patientProfile.nphInsulin || 'USLIN N — NPH (GlobalX)'}`;
+      const dialysisContext = patientProfile.dialysis !== false ? 'Hemodiálise marcada como ativa no perfil.' : 'Hemodiálise não marcada no perfil.';
+
+      if (!records.length) {
+        target.innerHTML = `<div class="rounded-xl bg-white border border-slate-200 p-4 text-sm text-slate-600">Importe o PDF ou registre medições reais para gerar a análise. O relatório só será calculado com dados presentes neste aparelho.</div>`;
+        return;
+      }
+
+      const periodCounts = {};
+      lows.forEach(r => {
+        const key = String(r.period || 'Período não informado');
+        periodCounts[key] = (periodCounts[key] || 0) + 1;
+      });
+      const dominantPeriod = Object.entries(periodCounts).sort((x, y) => y[1] - x[1])[0];
+
+      let level = 'border-sky-200 bg-sky-50 text-sky-950';
+      let heading = 'Análise do histórico';
+      let alert = 'Continue registrando as medições e os horários conforme a orientação da equipe de saúde.';
+      if (level3.length) {
+        level = 'border-red-500 bg-red-50 text-red-950';
+        heading = 'Alerta máximo: há registro abaixo de 40 mg/dL';
+        alert = `Foram encontrados ${level3.length} registro(s) abaixo de 40 mg/dL. O protocolo hospitalar enviado classifica valores abaixo de 40 mg/dL como evento grave. Se estiver acontecendo agora, é necessária ação imediata conforme seu plano de hipoglicemia e assistência de emergência se houver alteração de consciência, convulsão ou incapacidade de engolir.`;
+      } else if (level2.length) {
+        level = 'border-red-400 bg-red-50 text-red-950';
+        heading = 'Alerta: hipoglicemia clinicamente significativa';
+        alert = `Foram encontrados ${level2.length} registro(s) abaixo de 54 mg/dL e ${lows.length} abaixo de 70 mg/dL. Isso exige contato rápido com seu médico para revisar o tratamento.`;
+      } else if (lows.length) {
+        level = 'border-amber-400 bg-amber-50 text-amber-950';
+        heading = 'Atenção: houve glicemia abaixo de 70 mg/dL';
+        alert = `Foi(ram) encontrado(s) ${lows.length} registro(s) abaixo de 70 mg/dL. Informe sua equipe de saúde e siga o plano individual que ela forneceu para hipoglicemia.`;
+      }
+
+      const lowList = lows.length
+        ? `<ul class="list-disc pl-5 text-sm text-slate-700 space-y-1">${lows.map(r => `<li>${esc(r.dateTime || 'Data não informada')} — <strong>${r.value} mg/dL</strong>; Regular ${Number(r.regular || 0)} UI e NPH ${Number(r.nph || 0)} UI lançadas neste mesmo registro.</li>`).join('')}</ul>`
+        : `<p class="text-sm text-slate-700">Não há registros abaixo de 70 mg/dL no histórico atual.</p>`;
+
+      const highList = highs.length
+        ? `<ul class="list-disc pl-5 text-sm text-slate-700 space-y-1">${highs.map(r => `<li>${esc(r.dateTime || 'Data não informada')} — <strong>${r.value} mg/dL</strong>.</li>`).join('')}</ul>`
+        : `<p class="text-sm text-slate-700">Não há registros acima de 250 mg/dL.</p>`;
+
+      target.innerHTML = `
+        <div class="rounded-xl border-2 ${level} p-3 sm:p-4">
+          <strong class="block text-sm sm:text-base">${heading}</strong>
+          <p class="text-sm mt-1 leading-relaxed">${alert}</p>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="rounded-xl bg-white border border-slate-200 p-3"><span class="block text-xs text-slate-500">Medições numéricas</span><strong class="text-xl text-slate-900">${numeric.length}</strong></div>
+          <div class="rounded-xl bg-white border border-slate-200 p-3"><span class="block text-xs text-slate-500">Média simples</span><strong class="text-xl text-slate-900">${avg == null ? '—' : avg}</strong><span class="text-xs text-slate-500">mg/dL</span></div>
+          <div class="rounded-xl bg-white border border-slate-200 p-3"><span class="block text-xs text-slate-500">Abaixo de 70</span><strong class="text-xl ${lows.length ? 'text-red-700' : 'text-slate-900'}">${lows.length}</strong></div>
+          <div class="rounded-xl bg-white border border-slate-200 p-3"><span class="block text-xs text-slate-500">Abaixo de 54</span><strong class="text-xl ${level2.length ? 'text-red-700' : 'text-slate-900'}">${level2.length}</strong></div>
+        </div>
+        <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-2">
+          <strong class="text-sm text-slate-900">Episódios de glicemia baixa</strong>
+          ${lowList}
+          ${dominantPeriod ? `<p class="text-xs text-slate-600">Período mais frequente entre os registros baixos: ${esc(dominantPeriod[0])} (${dominantPeriod[1]} ocorrência(s)).</p>` : ''}
+        </div>
+        <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-2">
+          <strong class="text-sm text-slate-900">Episódios acima de 250 mg/dL</strong>
+          ${highList}
+        </div>
+        <div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 leading-relaxed">
+          <strong>O que os dados permitem concluir:</strong> o histórico mostra alternância entre valores muito baixos e muito altos, o que merece revisão médica prioritária. ${lowWithRecordedInsulin.length} episódio(s) baixo(s) têm dose registrada no mesmo lançamento; isso não demonstra que a dose causou a queda, pois o sistema não conhece com segurança o horário real de ação, refeições, atividade física, outras medicações ou função renal atual. ${insulinEntries.length} lançamento(s) contêm dose Regular ou NPH.
+        </div>
+        <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950">
+          <strong>Configuração atual:</strong> ${esc(insulinConfig)}. ${esc(dialysisContext)} Se houver troca, atualize em Perfil & Prescrição Base.
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
+          <strong>Sobre o protocolo hospitalar anexado:</strong> ele descreve condutas para pacientes internados, com monitorização e equipe multiprofissional. Não é uma prescrição domiciliar e não deve ser usado pelo aplicativo para calcular ou alterar suas doses. O documento destaca que a função renal e a ocorrência de hipoglicemias precisam ser consideradas pela equipe médica.
+        </div>
+        <button type="button" onclick="copyMedicalSummary()" class="w-full sm:w-auto bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-sm px-4 py-3 rounded-xl">Copiar resumo para levar ao médico</button>
+        <p class="text-xs text-slate-500">Análise automática local, baseada somente nos registros salvos. O motor compara tendências recentes e padrões repetidos por período do dia; com poucas medições capilares, não produz previsão numérica confiável da glicemia futura. Não recomenda horários ou doses de insulina. A faixa-alvo individual deve ser definida pelo seu médico.</p>
+      `;
+    }
+
+    // Exporta perfil e histórico para um arquivo JSON que o usuário pode guardar no aparelho.
+    function exportHistoryBackup() {
+      try {
+        const backup = {
+          app: 'GlicoRenal',
+          backupVersion: 1,
+          exportedAt: new Date().toISOString(),
+          profile: patientProfile,
+          records: records
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 10);
+        link.href = url;
+        link.download = `GlicoRenal_historico_${stamp}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Cópia do histórico preparada para salvar no aparelho.');
+      } catch (err) {
+        showToast('Não foi possível criar a cópia. Verifique o espaço disponível no aparelho.');
+      }
+    }
+
+    // Carrega PDF.js sob demanda para ler relatórios PDF diretamente no navegador.
+    async function ensurePdfJs() {
+      if (window.pdfjsLib) return window.pdfjsLib;
+      if (window.__glicoPdfJsLoading) return window.__glicoPdfJsLoading;
+      window.__glicoPdfJsLoading = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+        script.onload = () => {
+          if (!window.pdfjsLib) return reject(new Error('PDF.js não carregou'));
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          resolve(window.pdfjsLib);
+        };
+        script.onerror = () => reject(new Error('Falha ao carregar leitor de PDF'));
+        document.head.appendChild(script);
+      });
+      return window.__glicoPdfJsLoading;
+    }
+
+    async function extractTextFromPdf(file) {
+      const pdfjs = await ensurePdfJs();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const pdf = await pdfjs.getDocument({ data: bytes }).promise;
+      let fullText = '';
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        // O texto é mantido na ordem fornecida pelo relatório para localizar cada linha de medição.
+        fullText += content.items.map(item => item.str || '').join(' ') + '\n';
+      }
+      return fullText;
+    }
+
+    function parseGlicoRenalPdfText(text) {
+      const normalized = String(text || '')
+        .replace(/\u00a0/g, ' ')
+        .replace(/[–—]/g, '-')
+        .replace(/\s+/g, ' ');
+      const dateRegex = /\b(\d{2}\/\d{2}\/\d{4})\b/g;
+      const dateMatches = [...normalized.matchAll(dateRegex)];
+      const parsed = [];
+
+      for (let i = 0; i < dateMatches.length; i++) {
+        const match = dateMatches[i];
+        const blockStart = match.index;
+        const blockEnd = i + 1 < dateMatches.length ? dateMatches[i + 1].index : normalized.length;
+        const block = normalized.slice(blockStart, blockEnd);
+
+        const timeMatch = block.match(/\b([01]\d|2[0-3]):([0-5]\d)\b/);
+        const glucoseMatch = block.match(/\b(HI|(?:\d{1,3})(?:[.,]\d+)?)\s*mg\s*\/\s*dL\b/i);
+        const doses = [...block.matchAll(/\b(\d+(?:[.,]\d+)?)\s*UI\b/gi)];
+
+        // O cabeçalho do relatório e os cartões de resumo não têm todos os campos de uma medição.
+        if (!timeMatch || !glucoseMatch || doses.length < 2) continue;
+
+        const periodOptions = [
+          'Jejum / Café da Manhã',
+          'Antes do Almoço',
+          'Antes do Jantar',
+          'Madrugada / Extra'
+        ];
+        const period = periodOptions.find(label =>
+          block.toLocaleLowerCase('pt-BR').includes(label.toLocaleLowerCase('pt-BR'))
+        ) || 'Horário não identificado';
+
+        const isHi = glucoseMatch[1].toUpperCase() === 'HI';
+        const glucose = isHi ? 'HI' : Math.round(Number(glucoseMatch[1].replace(',', '.')));
+        const regular = Number(doses[doses.length - 2][1].replace(',', '.'));
+        const nph = Number(doses[doses.length - 1][1].replace(',', '.'));
+
+        if ((!isHi && (!Number.isFinite(glucose) || glucose < 20 || glucose > 700)) ||
+            !Number.isFinite(regular) || !Number.isFinite(nph)) continue;
+
+        parsed.push({
+          id: Date.now() + parsed.length,
+          dateTime: `${match[1]} ${timeMatch[0]}`,
+          period,
+          glucose,
+          isHi,
+          regular,
+          nph,
+          notes: ''
+        });
+      }
+
+      // Evita inserir duas vezes a mesma medição caso o PDF repita texto em cabeçalho/rodapé.
+      const seen = new Set();
+      return parsed.filter(r => {
+        const key = `${r.dateTime}|${r.glucose}|${r.regular}|${r.nph}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
+    async function importHistoryBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        let importedRecords = [];
+        let profileToImport = null;
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+
+        if (isPdf) {
+          showToast('Lendo o relatório PDF... aguarde.');
+          const text = await extractTextFromPdf(file);
+          importedRecords = parseGlicoRenalPdfText(text);
+          if (!importedRecords.length) {
+            throw new Error('Nenhuma medição reconhecida no PDF. Use um relatório PDF gerado pelo GlicoRenal com texto selecionável.');
+          }
+        } else {
+          const backup = JSON.parse(await file.text());
+          if (!backup || backup.app !== 'GlicoRenal' || !Array.isArray(backup.records)) {
+            throw new Error('Arquivo incompatível');
+          }
+          importedRecords = backup.records.filter(r =>
+            r && r.id != null && r.dateTime &&
+            (r.glucose === 'HI' || r.isHi || (Number.isFinite(Number(r.glucose)) && Number(r.glucose) >= 20 && Number(r.glucose) <= 700))
+          );
+          if (importedRecords.length !== backup.records.length) throw new Error('Registros inválidos');
+          profileToImport = backup.profile && typeof backup.profile === 'object' ? backup.profile : null;
+        }
+
+        const existingKeys = new Set(records.map(r => `${r.dateTime}|${r.glucose}|${r.regular}|${r.nph}`));
+        const additions = importedRecords.filter(r =>
+          !existingKeys.has(`${r.dateTime}|${r.glucose}|${r.regular}|${r.nph}`)
+        );
+
+        if (!additions.length) {
+          showToast(`O arquivo contém ${importedRecords.length} registro(s), mas todos já estão no histórico.`);
+          return;
+        }
+
+        const message = `O arquivo contém ${importedRecords.length} medição(ões). ${additions.length} ainda não estão neste aparelho. Os registros atuais serão mantidos. Deseja importar${profileToImport ? ' também o perfil do arquivo' : ''}?`;
+        if (!confirm(message)) return;
+
+        records = [...records, ...additions].sort((a, b) => {
+          const parseDate = (s) => {
+            const m = String(s).match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/);
+            return m ? new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5]).getTime() : 0;
+          };
+          return parseDate(b.dateTime) - parseDate(a.dateTime);
+        });
+
+        if (profileToImport) patientProfile = { ...defaultProfile, ...profileToImport };
+        persistData();
+        if (profileToImport && typeof renderProfile === 'function') renderProfile();
+        renderHistory();
+        showToast(`${additions.length} medição(ões) importada(s) com sucesso.`);
+      } catch (err) {
+        console.error(err);
+        showToast(err.message && err.message.includes('Nenhuma medição')
+          ? err.message
+          : 'Não foi possível ler esse arquivo. Confira se é um PDF de texto ou uma cópia JSON válida do GlicoRenal.');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function renderHistory() {
+      const stats = computeStats();
+      renderAIHistoryAnalysis();
+      document.getElementById('stat-avg-glucose').textContent = stats.avgGlucoseLabel;
+      document.getElementById('stat-total-count').textContent = stats.totalCount;
+      document.getElementById('stat-hi-count').textContent = stats.hiCount;
+      document.getElementById('stat-hypo-count').textContent = stats.hypoCount;
+
+      // Renderiza gráfico de barras visual das últimas 10 leituras (em ordem cronológica)
+      const chartContainer = document.getElementById('history-visual-chart');
+      const recentChronological = records.slice(0, 10).reverse();
+
+      if (recentChronological.length === 0) {
+        chartContainer.innerHTML = `<p class="text-xs text-slate-400 m-auto">Sem medições para exibir no gráfico.</p>`;
+      } else {
+        chartContainer.innerHTML = recentChronological.map(rec => {
+          const isHiRec = rec.isHi || rec.glucose === 'HI';
+          const val = isHiRec ? 700 : Number(rec.glucose);
+          const heightPct = Math.min(100, Math.max(14, Math.round((val / 700) * 100)));
+
+          let barColor = 'bg-emerald-500';
+          if (isHiRec) barColor = 'bg-red-950';
+          else if (val < 70) barColor = 'bg-rose-500';
+          else if (val > 400) barColor = 'bg-red-700';
+          else if (val > 250) barColor = 'bg-orange-500';
+          else if (val > 150) barColor = 'bg-amber-400';
+
+          const shortDate = rec.dateTime.split(' ')[0].slice(0, 5);
+          const topLabel = isHiRec ? 'HI' : val;
+
+          return `
+            <div class="flex-1 min-w-[38px] h-full flex flex-col items-center justify-end gap-1">
+              <span class="text-[10px] font-extrabold text-slate-700">${topLabel}</span>
+              <div class="w-full max-w-[34px] ${barColor} rounded-t-lg transition-all duration-500 shadow-sm" style="height: ${heightPct}%;"></div>
+              <span class="text-[10px] font-semibold text-slate-500">${shortDate}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Renderiza tabela completa
+      const tbody = document.getElementById('history-table-body');
+      if (records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500">Nenhum registro salvo ainda.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = records.map(rec => {
+        const badgeClass = getGlucoseBadgeClass(rec);
+        const label = formatGlucoseLabel(rec);
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3.5 px-4">
+              <span class="font-bold text-slate-900 block">${escapeHtml(rec.dateTime)}</span>
+              <span class="text-xs text-slate-500">${escapeHtml(rec.period)}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="inline-block px-3 py-1 rounded-full font-extrabold text-xs sm:text-sm ${badgeClass}">
+                ${label}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 font-bold text-sky-800">${rec.regular} UI</td>
+            <td class="py-3.5 px-4 font-bold text-teal-800">${rec.nph} UI</td>
+            <td class="py-3.5 px-4 text-xs sm:text-sm text-slate-600 max-w-[220px]">
+              ${escapeHtml(rec.notes || '—')}
+            </td>
+            <td class="py-3.5 px-3 text-center">
+              <button onclick="deleteRecord(${rec.id})" title="Excluir registro" class="text-slate-400 hover:text-red-600 p-2 rounded-lg transition font-bold">
+                🗑️
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function deleteRecord(id) {
+      records = records.filter(r => r.id !== id);
+      persistData();
+      renderDashboard();
+      renderHistory();
+      showToast('Registro excluído do histórico.');
+    }
+
+    function requestResetDemoData() {
+      cancelClearHistory();
+      document.getElementById('reset-confirm-bar').classList.remove('hidden');
+    }
+
+    function cancelResetDemoData() {
+      document.getElementById('reset-confirm-bar').classList.add('hidden');
+    }
+
+    function confirmResetDemoData() {
+      records = getInitialRecords();
+      persistData();
+      cancelResetDemoData();
+      renderDashboard();
+      renderHistory();
+      showToast('🔄 Dados de demonstração restaurados!');
+    }
+
+    // ==================== LIMPAR DADOS ====================
+    function requestClearHistory() {
+      cancelResetDemoData();
+      if (records.length === 0) {
+        showToast('ℹ️ O histórico já está vazio.');
+        return;
+      }
+      document.getElementById('clear-history-confirm-bar').classList.remove('hidden');
+    }
+
+    function cancelClearHistory() {
+      document.getElementById('clear-history-confirm-bar').classList.add('hidden');
+    }
+
+    function confirmClearHistory() {
+      records = [];
+      persistData();
+      cancelClearHistory();
+      cancelProfileClear();
+      renderDashboard();
+      renderHistory();
+      showToast('🗑️ Histórico de medições apagado!');
+    }
+
+    function requestProfileClear() {
+      document.getElementById('profile-clear-confirm-bar').classList.remove('hidden');
+    }
+
+    function cancelProfileClear() {
+      document.getElementById('profile-clear-confirm-bar').classList.add('hidden');
+    }
+
+    function confirmFullReset() {
+      records = [];
+      patientProfile = {
+        name: 'Novo paciente',
+        age: '',
+        weight: '',
+        height: '',
+        renalStage: '',
+        targetGlucose: '',
+        nphMorning: 0,
+        nphLunch: 0,
+        nphDinner: 0,
+        nphBedtime: 0
+      };
+      try {
+        localStorage.removeItem(STORAGE_KEY_PROFILE);
+        localStorage.removeItem(STORAGE_KEY_RECORDS);
+      } catch (e) {}
+      persistData();
+      cancelProfileClear();
+      cancelClearHistory();
+      populateProfileForm();
+      onPeriodChange();
+      renderDashboard();
+      renderHistory();
+      showToast('✨ Todos os dados foram limpos!');
+    }
+
+    // ==================== RELATÓRIO MÉDICO / IMPRESSÃO ====================
+    function openPrintReport() {
+      const now = new Date();
+      document.getElementById('rep-date').textContent =
+        now.toLocaleDateString('pt-BR') + ' às ' + now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+      const hM = patientProfile.height / 100;
+      const bmi = (patientProfile.weight / (hM * hM)).toFixed(1);
+
+      document.getElementById('rep-name').textContent = patientProfile.name;
+      document.getElementById('rep-age-bmi').textContent = `${patientProfile.age} anos • IMC ${bmi}`;
+      document.getElementById('rep-weight-height').textContent = `${patientProfile.weight} kg / ${patientProfile.height} cm`;
+      document.getElementById('rep-renal').textContent = `${patientProfile.renalStage} (Meta ${patientProfile.targetGlucose})`;
+
+      const stats = computeStats();
+      document.getElementById('rep-avg-gluc').textContent = stats.avgGlucoseLabel;
+      document.getElementById('rep-total-count').textContent = `${stats.totalCount} registro(s)`;
+      document.getElementById('rep-hi-count').textContent = `${stats.hiCount} episódio(s)`;
+      document.getElementById('rep-hypo').textContent = `${stats.hypoCount} episódio(s)`;
+
+      const repBody = document.getElementById('rep-table-body');
+      repBody.innerHTML = records.map(rec => {
+        const isHiRec = rec.isHi || rec.glucose === 'HI';
+        const label = formatGlucoseLabel(rec);
+        return `
+          <tr class="${isHiRec ? 'bg-red-50' : ''}">
+            <td class="p-2.5 border-r border-slate-300 font-semibold">${escapeHtml(rec.dateTime)}</td>
+            <td class="p-2.5 border-r border-slate-300">${escapeHtml(rec.period)}</td>
+            <td class="p-2.5 border-r border-slate-300 font-bold ${isHiRec ? 'text-red-900' : ''}">${label}</td>
+            <td class="p-2.5 border-r border-slate-300">${rec.regular} UI</td>
+            <td class="p-2.5 border-r border-slate-300">${rec.nph} UI</td>
+            <td class="p-2.5">${escapeHtml(rec.notes || '—')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('print-report-modal').classList.remove('hidden');
+    }
+
+    function closePrintReport() {
+      document.getElementById('print-report-modal').classList.add('hidden');
+    }
+
+    // ==================== INICIALIZAÇÃO ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      populateProfileForm();
+      onPeriodChange();
+      renderDashboard();
+      renderHistory();
+    });
+  </script>
+</body>
+</html>
